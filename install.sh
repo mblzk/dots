@@ -15,9 +15,14 @@ function print_help(){
         echo -e "Arguments:"
         echo -e "-h/--help - this help"
         echo -e "-c/--collection <coll_name> - (required) what to set up"
-        for coll in "${!mapped_packages[@]}";do
-                echo -e "\t$coll - ${mapped_packages[$coll]}"
-        done
+        if command -v jq >/dev/null 2>&1 && [ -f "$PWD/config.json" ]; then
+                while read -r coll; do
+                        pkgs=$(jq -r ".collections.${coll}|join(\", \")" "$PWD/config.json")
+                        echo -e "\t$coll - $pkgs"
+                done < <(jq -r '.collections|keys[]' "$PWD/config.json")
+        else
+                echo -e "\t(run from the repo root with jq installed to list collections)"
+        fi
         echo -e "-ni/--no-install - by default this tool tries to install the programs for which config is copied. This option disables that"
 	    echo -e "-nb/--no-backup - by default this tool backups any previously present config to ~/.config_backed_up/ folder. This option disables that"
 	    echo -e "-d/--debug - verbose output"
@@ -147,8 +152,12 @@ fi
 rc=0
 command -v jq >/dev/null 2>&1 || rc=$? #hack to avoid triggering set -e (man set)
 if [ "$rc" -ne 0 ]; then
+    if [ "$u_DRYRUN" = true ]; then
+        echo "jq is required to read config.json; install it first (dry-run makes no changes)" >&2
+        exit 1
+    fi
     if [ "$u_NOINSTALL" = true ]; then
-        echo "No jq present and you refuse installs. Breaking"
+        echo "No jq present and you refuse installs. Breaking" >&2
         exit 1
     fi
     echo "No jq present, you are going to need it anyway. Installing..."
@@ -243,7 +252,12 @@ for desired_package in ${mapped_packages[$u_COLL]}; do
                 mutate "rm -rf ${pkg_info[confTgtPath]}" rm -rf "${pkg_info[confTgtPath]}"
         elif [[ "$has_src" == false && "$has_tgt" == false ]]; then
                 # install-only package: no config is linked
-                if [ "$u_NOINSTALL" = false ] && field_exists "pkgMgrName" "${pkg_fields[@]}"; then
+                if ! field_exists "pkgMgrName" "${pkg_fields[@]}"; then
+                        echo "$desired_package has no confSrcPath/confTgtPath and no pkgMgrName"
+                        faulty_packages+=("$desired_package")
+                        continue
+                fi
+                if [ "$u_NOINSTALL" = false ]; then
                         debug "Running installation of $desired_package"
                         mutate "install ${pkg_info[pkgMgrName]}" bash -c "${g_INSTALLER}${pkg_info[pkgMgrName]}"
                 else

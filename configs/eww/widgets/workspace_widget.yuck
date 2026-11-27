@@ -4,7 +4,7 @@
 (defwidget _workspaces []
   (eventbox
     :class "workspaces-box"
-    :onscroll `hyprctl dispatch workspace e+1`
+    :onscroll `~/.config/eww/scripts/workspace_scroll.sh {}`
     (box
       :space-evenly "false"
       :spacing 4

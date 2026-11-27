@@ -6,7 +6,7 @@ set -euo pipefail
 
 # Guard: jq is required for JSON output
 if ! command -v jq &>/dev/null; then
-    echo '{"temp":null,"temp_unit":"°C","processes":[]}'
+    echo '{"temp":0,"temp_unit":"°C","processes":[]}'
     exit 0
 fi
 
@@ -34,13 +34,13 @@ get_temp() {
             temp_val=$(printf '%s' "$sensors_out" | jq -r '
                 # coretemp → Package id 0 / Tctl / Tdie
                 (.. | objects | select(has("Package id 0")) | ."Package id 0"
-                    | to_entries[] | select(.key | test("input|crit|max"; "i") | not)
+                    | to_entries[] | select(.key | test("_input$"))
                     | .value | select(type == "number")) //
                 (.. | objects | select(has("Tctl")) | .Tctl
-                    | to_entries[] | select(.key | test("input|crit|max"; "i") | not)
+                    | to_entries[] | select(.key | test("_input$"))
                     | .value | select(type == "number")) //
                 (.. | objects | select(has("Tdie")) | .Tdie
-                    | to_entries[] | select(.key | test("input|crit|max"; "i") | not)
+                    | to_entries[] | select(.key | test("_input$"))
                     | .value | select(type == "number")) //
                 # Fallback: first "temp1_input" found anywhere
                 (.. | .temp1_input? // empty | select(type == "number"))
@@ -81,7 +81,7 @@ get_processes() {
 
 # ── Build JSON Output ─────────────────────────────────────────────────────────
 
-temp_val=null
+temp_val=0
 if temp_raw=$(get_temp); then
     temp_val=$temp_raw
 fi

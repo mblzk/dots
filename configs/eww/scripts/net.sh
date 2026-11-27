@@ -48,8 +48,9 @@ awk -v want="$iface" -v state="$state" -v out="$tmp" -v now="$now" '
         }
         dt = (prev_if == want && prev_t > 0) ? (now - prev_t) : 1
         if (dt <= 0) dt = 1
-        up   = (prev_if == want && rx >= prev_rx) ? (rx - prev_rx) / dt : 0
-        down = (prev_if == want && tx >= prev_tx) ? (tx - prev_tx) / dt : 0
+        # $2 is RX (download), $10 is TX (upload)
+        down = (prev_if == want && rx >= prev_rx) ? (rx - prev_rx) / dt : 0
+        up   = (prev_if == want && tx >= prev_tx) ? (tx - prev_tx) / dt : 0
         printf "{\"iface\":\"%s\",\"up\":%.1f,\"down\":%.1f}\n", want, up / 1024, down / 1024
         printf "%s %s %s %s\n", want, rx, tx, now > out
         close(out)

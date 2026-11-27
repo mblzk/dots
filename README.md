@@ -69,6 +69,8 @@ linked. Defining only one of the two paths is an error.
   only the most recent backup is kept.
 - The target is then removed and replaced with a symlink into this repo.
 - `jq` is required; the installer installs it if missing (unless `-ni`).
+  With `--dry-run` it never installs it: if `jq` is absent, the run exits with a
+  message instead.
 - The installer refuses to run outside the repository root.
 - `--dry-run` skips all mutations, including package installs and `apt update`.
 
