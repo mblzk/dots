@@ -1,17 +1,25 @@
 return {
   {
     "nvim-treesitter/nvim-treesitter",
+    branch = "main",
+    lazy = false,
     build = ":TSUpdate",
     config = function()
-      require("nvim-treesitter.configs").setup({
-        ensure_installed = { "go", "lua", "vim", "vimdoc", "query" },
-        auto_install = true,
-        highlight = {
-          enable = true,
-        },
-        indent = { enable = true },
+      -- Guard against an old master-branch checkout; run :Lazy update to switch.
+      local ok, treesitter = pcall(require, "nvim-treesitter")
+      if ok then
+        treesitter.setup()
+      end
+
+      -- Parser installs/updates need tree-sitter-cli 0.26.1+ and a C compiler.
+      -- Install parsers with :TSInstall <language>.
+      local group = vim.api.nvim_create_augroup("TreesitterHighlight", { clear = true })
+      vim.api.nvim_create_autocmd("FileType", {
+        group = group,
+        callback = function(ev)
+          pcall(vim.treesitter.start, ev.buf)
+        end,
       })
     end,
   },
 }
-
