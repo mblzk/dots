@@ -1,4 +1,6 @@
 (include "./widgets/shutdown_widget.yuck")
+(include "./widgets/workspace_widget.yuck")
+(include "./widgets/cpu_detail_widget.yuck")
 
 (defvar cpu_shown false)
 
@@ -43,30 +45,6 @@
   )
 )
 
-(defwidget _proc_graph [cpu_strut]
-  ; { cores: [{ core, freq, usage }], avg }
-  (box
-    :class "graph-rev"
-    (graph
-      :value {round(cpu_strut.avg, 0)}
-      :min 0
-      :max 100
-      :time-range "90s"
-    )
-  )
-)
-
-(defwidget _proc_list [cpu_strut]
-  ; { cores: [{ core, freq, usage }], avg }
-  (box
-    :class "graph-procs"
-    :orientation "v"
-    (for core in {cpu_strut.cores}
-      (label
-        :halign "start"
-      :text "${core.core} - ${core.freq} MHz ~ ${core.usage}%"))
-  )
-)
 ;TODO kib/mib scaling
 (defwidget _net [net_strut]
   ; { <name>: { up, down } }
@@ -104,23 +82,6 @@
 )
 
 
-(defwindow cpu_graph
-  :monitor 0
-  :geometry (geometry
-    :x "50%"
-    :y "6%"
-  )
-  :stacking "fg"
-  :exclusive false
-  (expander
-    :expanded {cpu_shown}
-    (box
-      :orientation "h"
-      :space-evenly false
-      (_proc_graph :cpu_strut {EWW_CPU})
-      (_proc_list :cpu_strut {EWW_CPU})
-    )
-  ))
 
 (defwindow statusbar
   :monitor 0
@@ -135,6 +96,10 @@
   :exclusive true
   (centerbox
     (box
+      :space-evenly "false"
+      :spacing 5
+      :halign "start"
+      (_workspaces)
     )
     (box
       :space-evenly "false"

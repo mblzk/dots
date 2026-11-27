@@ -1,0 +1,155 @@
+;; ── CPU Detail Widget ──────────────────────────────────────────────────────────
+;; Enhanced multi-section CPU detail popup panel.
+;; Replaces the old cpu_graph window.
+;; Toggle via cpu_shown variable (clicked in _proc status bar widget).
+;; Include in eww.yuck:  (include "./widgets/cpu_detail_widget.yuck")
+
+;; ── Poll: temperature + top processes ──────────────────────────────────────────
+(defpoll cpu_info :interval "2s"
+  `~/.config/eww/scripts/cpu_info.sh`)
+
+;; ── Section 1: Header ─────────────────────────────────────────────────────────
+(defwidget cpu_detail_header []
+  (box :class "cpu-header"
+    :space-evenly true
+    :halign "center"
+    (box :class "cpu-header-stat" :orientation "v" :valign "center" :halign "center"
+      (label :class "cpu-avg-usage" :text "󰍛 ${round(EWW_CPU.avg, 0)}%")
+      (label :class "cpu-header-sub" :text "CPU Usage"))
+    (box :class "cpu-header-stat" :orientation "v" :valign "center" :halign "center"
+      (label :class "cpu-temp ${cpu_info.temp == 0 ? '' : (cpu_info.temp > 80 ? 'temp-critical' : (cpu_info.temp > 60 ? 'temp-warm' : 'temp-cool'))}"
+             :text {cpu_info.temp == 0 ? "N/A" : "${cpu_info.temp}${cpu_info.temp_unit}"})
+      (label :class "cpu-header-sub" :text "Temperature"))
+    (box :class "cpu-header-stat" :orientation "v" :valign "center" :halign "center"
+      (label :class "cpu-avg-freq" :text "${round(EWW_CPU.cores[0].freq / 1000, 2)} GHz")
+      (label :class "cpu-header-sub" :text "Frequency"))
+  )
+)
+
+;; ── Section 2: Per-Core Usage Bars ────────────────────────────────────────────
+(defwidget cpu_core_bar [core]
+  (box :class "cpu-core-row"
+    :spacing 8
+    :halign "fill"
+    (label :class "cpu-core-label" :text {core.core} :halign "start" :width 50)
+    (label :class "cpu-core-freq" :text "${round(core.freq / 1000, 1)}G" :halign "start" :width 45)
+    (scale :class "cpu-core-bar ${core.usage > 70 ? 'bar-critical' : (core.usage > 40 ? 'bar-warning' : 'bar-normal')}"
+           :value {core.usage}
+           :min 0 :max 100
+           :halign "fill")
+    (label :class "cpu-core-pct" :text "${round(core.usage, 0)}%" :halign "end" :width 38)
+  )
+)
+
+(defwidget cpu_detail_cores []
+  (box :class "cpu-cores-section"
+    :orientation "v"
+    :spacing 4
+    :halign "fill"
+    (label :class "cpu-section-title" :text "Per-Core Usage" :halign "start")
+    (for core in {EWW_CPU.cores}
+      (cpu_core_bar :core {core}))
+  )
+)
+
+;; ── Section 3: Memory ─────────────────────────────────────────────────────────
+(defwidget cpu_detail_memory []
+  (box :class "cpu-mem-section"
+    :orientation "v"
+    :spacing 4
+    :halign "fill"
+    (label :class "cpu-section-title" :text "Memory" :halign "start")
+    (box :class "cpu-mem-bar-row" :spacing 8 :halign "fill"
+      (label :class "cpu-core-label" :text "RAM" :halign "start" :width 50)
+      (scale :class "cpu-mem-bar"
+             :value {EWW_RAM.used_mem_perc}
+             :min 0 :max 100
+             :halign "fill")
+      (label :class "cpu-core-pct" :text "${round(EWW_RAM.used_mem_perc, 0)}%" :halign "end" :width 38)
+    )
+    ; 1073741824 = 1024³ (bytes → GiB)
+    (label :class "cpu-mem-info" :halign "start"
+           :text "${round(EWW_RAM.used_mem / 1073741824, 1)} GiB / ${round(EWW_RAM.total_mem / 1073741824, 1)} GiB")
+    (box :class "cpu-mem-bar-row" :spacing 8 :halign "fill"
+      :visible {EWW_RAM.total_swap > 0}
+      (label :class "cpu-core-label" :text "Swap" :halign "start" :width 50)
+      ; Swap % = (total - free) / total * 100 — keep :value and :text in sync
+      (scale :class "cpu-mem-bar bar-swap"
+             :value {EWW_RAM.total_swap > 0 ? round((EWW_RAM.total_swap - EWW_RAM.free_swap) / EWW_RAM.total_swap * 100, 0) : 0}
+             :min 0 :max 100
+             :halign "fill")
+      (label :class "cpu-core-pct"
+             :text {EWW_RAM.total_swap > 0 ? "${round((EWW_RAM.total_swap - EWW_RAM.free_swap) / EWW_RAM.total_swap * 100, 0)}%" : "0%"}
+             :halign "end" :width 38)
+    )
+  )
+)
+
+;; ── Section 4: Top Processes ──────────────────────────────────────────────────
+(defwidget cpu_detail_procs []
+  (box :class "cpu-procs-section"
+    :orientation "v"
+    :spacing 2
+    :halign "fill"
+    (label :class "cpu-section-title" :text "Top Processes" :halign "start")
+    (box :class "cpu-proc-header" :halign "fill"
+      (label :text "NAME" :halign "start" :width 200)
+      (label :text "CPU%" :halign "end" :width 100)
+      (label :text "MEM%" :halign "end" :width 100)
+    )
+    (for proc in {cpu_info.processes}
+      (box :class "cpu-proc-row ${proc.pid == cpu_info.processes[0].pid ? 'proc-top' : ''}" :halign "fill"
+        (label :text {proc.name} :halign "start" :width 200)
+        (label :text "${round(proc.cpu, 1)}%" :halign "end" :width 100)
+        (label :text {proc.mem} :halign "end" :width 100)
+      )
+    )
+  )
+)
+
+;; ── Section 5: CPU History Graph ──────────────────────────────────────────────
+(defwidget cpu_detail_graph []
+  (box :class "cpu-graph-section"
+    :orientation "v"
+    :spacing 4
+    :halign "fill"
+    (label :class "cpu-section-title" :text "CPU History (90s)" :halign "start")
+    (box :class "cpu-history-graph-wrap"
+      (graph :value {round(EWW_CPU.avg, 0)}
+             :min 0 :max 100
+             :time-range "90s"
+             :class "cpu-history-graph")
+    )
+  )
+)
+
+;; ── Divider ───────────────────────────────────────────────────────────────────
+(defwidget cpu_divider []
+  (box :class "cpu-section-divider")
+)
+
+;; ── Window ────────────────────────────────────────────────────────────────────
+(defwindow cpu_detail
+  :monitor 0
+  :geometry (geometry
+    :x "50%"
+    :y "6%"
+  )
+  :stacking "fg"
+  :exclusive false
+  (expander :expanded {cpu_shown}
+    (box :class "cpu-detail-window"
+      :orientation "v"
+      :spacing 10
+      (cpu_detail_header)
+      (cpu_divider)
+      (cpu_detail_cores)
+      (cpu_divider)
+      (cpu_detail_memory)
+      (cpu_divider)
+      (cpu_detail_procs)
+      (cpu_divider)
+      (cpu_detail_graph)
+    )
+  )
+)

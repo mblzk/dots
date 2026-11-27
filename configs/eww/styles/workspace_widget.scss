@@ -1,0 +1,55 @@
+
+.workspaces-box {
+    background-color: transparent;
+    padding: 0px 4px;
+}
+
+.ws-button {
+    padding: 2px 6px;
+    border-radius: 4px;
+    color: rgba($theme-gray, 0.4);
+    transition: 0.2s;
+
+    &:hover {
+        color: rgba($theme-gray, 0.8);
+        background-color: rgba($theme-gray, 0.05);
+    }
+}
+
+.ws-label {
+    font-size: 13px;
+    font-weight: normal;
+}
+
+.ws-button-active {
+    color: $theme-orange;
+
+    .ws-label {
+        font-weight: bold;
+        font-size: 14px;
+    }
+
+    &:hover {
+        color: $theme-orange;
+        background-color: rgba($theme-orange, 0.08);
+    }
+}
+
+.ws-button-occupied {
+    color: rgba($theme-gray, 0.7);
+
+    &:hover {
+        color: $theme-gray;
+        background-color: rgba($theme-gray, 0.08);
+    }
+}
+
+.ws-dot {
+    font-size: 6px;
+    color: rgba($theme-gray, 0.5);
+}
+
+.ws-dot-active {
+    color: $theme-orange;
+    font-size: 7px;
+}

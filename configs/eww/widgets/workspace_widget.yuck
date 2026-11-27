@@ -1,0 +1,33 @@
+(defpoll workspaces :interval "1s"
+  `~/.config/eww/scripts/workspaces.sh`)
+
+(defwidget _workspaces []
+  (eventbox
+    :class "workspaces-box"
+    :onscroll `hyprctl dispatch workspace e+1`
+    (box
+      :space-evenly "false"
+      :spacing 4
+      :halign "start"
+      (for ws in {workspaces}
+        (eventbox
+          :class "ws-button ${ws.active ? 'ws-button-active' : (ws.windows > 0 ? 'ws-button-occupied' : '')}"
+          :onclick `hyprctl dispatch workspace ${ws.id}`
+          (box
+            :orientation "v"
+            :valign "center"
+            :spacing 0
+            (label
+              :text {ws.name}
+              :class "ws-label"
+            )
+            (label
+              :text {ws.windows > 0 ? "●" : " "}
+              :class "ws-dot ${ws.active ? 'ws-dot-active' : ''}"
+            )
+          )
+        )
+      )
+    )
+  )
+)

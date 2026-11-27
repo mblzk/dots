@@ -1,0 +1,207 @@
+.cpu-detail-window {
+    background-color: $theme-black;
+    border: 2px solid rgba($theme-orange, 0.25);
+    border-radius: 12px;
+    padding: 16px 20px;
+    min-width: 550px;
+}
+
+.cpu-section-title {
+    font-size: 11px;
+    color: rgba($theme-gray, 0.45);
+    letter-spacing: 0.5px;
+}
+
+.cpu-section-divider {
+    background-color: rgba($theme-gray, 0.08);
+    min-height: 1px;
+    margin: 2px 0;
+}
+
+.cpu-header {
+    padding: 4px 0;
+}
+
+.cpu-header-stat {
+    padding: 2px 6px;
+}
+
+.cpu-avg-usage {
+    font-size: 26px;
+    font-weight: bold;
+    color: $theme-orange;
+}
+
+.cpu-header-sub {
+    font-size: 10px;
+    color: rgba($theme-gray, 0.4);
+    margin-top: 2px;
+}
+
+.cpu-temp {
+    font-size: 26px;
+    font-weight: bold;
+    color: $theme-gray;
+
+    &.temp-cool {
+        color: $theme-green;
+    }
+
+    &.temp-warm {
+        color: $theme-orange;
+    }
+
+    &.temp-critical {
+        color: $theme-red;
+    }
+}
+
+.cpu-avg-freq {
+    font-size: 26px;
+    font-weight: bold;
+    color: $theme-gray;
+}
+
+.cpu-cores-section {
+    padding: 2px 0;
+}
+
+.cpu-core-row {
+    padding: 1px 0;
+}
+
+.cpu-core-label {
+    font-size: 13px;
+    color: rgba($theme-gray, 0.7);
+}
+
+.cpu-core-freq {
+    font-size: 11px;
+    color: rgba($theme-gray, 0.35);
+}
+
+.cpu-core-pct {
+    font-size: 13px;
+    color: $theme-gray;
+    font-weight: bold;
+}
+
+// Scale bar base styling (shared by core + memory bars)
+.cpu-core-bar,
+.cpu-mem-bar {
+    trough {
+        background-color: rgba($theme-gray, 0.08);
+        border-radius: 3px;
+        min-height: 8px;
+        min-width: 180px;
+    }
+
+    highlight {
+        border-radius: 3px;
+        min-height: 8px;
+    }
+
+    slider {
+        background-color: transparent;
+        background-image: none;
+        border: none;
+        min-width: 0;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+    }
+}
+
+// Usage-tiered colors for core bars
+.cpu-core-bar {
+    &.bar-normal highlight {
+        background-color: $theme-green;
+    }
+
+    &.bar-warning highlight {
+        background-color: $theme-orange;
+    }
+
+    &.bar-critical highlight {
+        background-color: $theme-red;
+    }
+}
+
+
+.cpu-mem-section {
+    padding: 2px 0;
+}
+
+.cpu-mem-bar-row {
+    padding: 1px 0;
+}
+
+.cpu-mem-bar {
+    highlight {
+        background-color: $theme-orange;
+    }
+
+    &.bar-swap highlight {
+        background-color: rgba($theme-orange, 0.55);
+    }
+}
+
+.cpu-mem-info {
+    font-size: 11px;
+    color: rgba($theme-gray, 0.4);
+    padding-left: 58px; // align past label (50px) + spacing (8px)
+}
+
+
+.cpu-procs-section {
+    padding: 2px 0;
+}
+
+.cpu-proc-header {
+    font-size: 10px;
+    color: rgba($theme-gray, 0.3);
+    padding-bottom: 4px;
+    border-bottom: 1px solid rgba($theme-gray, 0.08);
+    letter-spacing: 0.5px;
+
+    label {
+        font-size: 10px;
+    }
+}
+
+.cpu-proc-row {
+    padding: 3px 0;
+    color: rgba($theme-gray, 0.7);
+    font-size: 13px;
+
+    label {
+        font-size: 13px;
+    }
+
+    &.proc-top {
+        color: $theme-orange;
+
+        label {
+            color: $theme-orange;
+            font-weight: bold;
+        }
+    }
+}
+
+
+.cpu-graph-section {
+    padding: 2px 0;
+}
+
+.cpu-history-graph-wrap {
+    background-color: rgba($theme-lblack, 0.5);
+    border-radius: 6px;
+    padding: 4px;
+    min-height: 130px;
+}
+
+.cpu-history-graph {
+    min-height: 120px;
+    min-width: 510px;
+    color: $theme-orange;
+}
