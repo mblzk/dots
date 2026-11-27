@@ -31,6 +31,9 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("hyprpaper")
     hl.exec_cmd("nm-applet")
 
+    -- Lock before suspend. No idle timeouts: no autolock, no autosuspend.
+    hl.exec_cmd([[swayidle -w before-sleep 'swaylock -C ~/.config/swaylock/swaylock.conf']])
+
     -- Give the eww daemon a moment before opening its windows.
     hl.exec_cmd("eww daemon")
     hl.exec_cmd("sleep 0.5; eww open statusbar; eww open cpu_detail; eww open shutdown")
@@ -170,15 +173,22 @@ hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("swaylock -C ~/.config/swaylock/swaylock.conf"), { description = "Lock screen" })
 hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd("swaylock -C ~/.config/swaylock/swaylock.conf"), { locked = true })
 
+-- Screenshots (grim + slurp + wl-copy)
+hl.bind("Print",               hl.dsp.exec_cmd("~/.config/hypr/scripts/screenshot.sh region"), { description = "Screenshot region" })
+hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("~/.config/hypr/scripts/screenshot.sh full"),   { description = "Screenshot full screen" })
+
 -- Brightness control
-local notify_brightness = [[notify-send -a "Brightness level" -h int:value:$(printf '%.0f' "$(light)") " " -u low]]
+-- -r 900 replaces the previous notification instead of stacking on key repeat.
+local notify_brightness = [[notify-send -a "Brightness level" -r 900 -t 1200 -h int:value:$(printf '%.0f' "$(light)") " " -u low]]
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("light -U 5; " .. notify_brightness), { locked = true, repeating = true })
 hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd("light -A 5; " .. notify_brightness), { locked = true, repeating = true })
 
 -- Volume control
-local notify_volume = [[notify-send -a "Volume level" -h int:value:$(amixer get Master | grep -oE '[0-9]+%' -m1 | tr -d '%') " " -u low]]
+local notify_volume = [[notify-send -a "Volume level" -r 901 -t 1200 -h int:value:$(amixer get Master | grep -oE '[0-9]+%' -m1 | tr -d '%') " " -u low]]
+local notify_mute   = [[notify-send -a "Volume level" -r 901 -t 1200 "$(amixer get Master | grep -q '\[off\]' && echo Muted || echo Unmuted)" -u low]]
 hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("amixer --quiet set Master 2%-; " .. notify_volume), { locked = true, repeating = true })
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("amixer --quiet set Master 2%+; " .. notify_volume), { locked = true, repeating = true })
+hl.bind("XF86AudioMute",        hl.dsp.exec_cmd("amixer --quiet set Master toggle; " .. notify_mute), { locked = true })
 
 --------------------------------
 ---- WINDOWS AND WORKSPACES ----

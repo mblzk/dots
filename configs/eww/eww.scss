@@ -17,6 +17,8 @@ $bar-height: 30px;
 }
 
 @import "./styles/shutdown_widget.scss"
+@import "./styles/workspace_widget.scss"
+@import "./styles/cpu_detail_widget.scss"
 
 .systray {
     // background-color: #fca311;
@@ -69,23 +71,6 @@ tooltip label {
     font-size: 17px;
 }
 
-
-.graph-rev {
-    min-height: 300px;
-    min-width: 300px;
-    border: 2px solid $theme-lblack;
-    border-radius: 8px 0px 0px 8px;
-    background: $theme-black;
-    color: $theme-orange
-}
-
-.graph-procs {
-    background-color: $theme-lblack;
-    border: 1px solid $theme-black;
-    border-radius: 0px 8px 8px 0px;
-    min-width: 220px;
-    padding: 10px
-}
 
 .active-highlight {
     color: rgba($theme-orange, 1.0)
