@@ -2,7 +2,7 @@
 
 # EWW workspace widget data provider for Hyprland
 # Outputs a JSON array of 10 workspaces with id, name, windows count, and active state.
-# Designed to be polled every 500ms — uses exactly 2 hyprctl calls.
+# Designed to be polled every second — uses exactly 2 hyprctl calls.
 
 set -euo pipefail
 
