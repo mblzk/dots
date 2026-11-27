@@ -4,8 +4,13 @@ local extra_paths = {
   vim.fn.expand("~/go/bin"),
 }
 
+local base_path = vim.env.PATH
+if not base_path or base_path == "" then
+  base_path = "/usr/local/bin:/usr/bin:/bin"
+end
+
 local path_entries = {}
-for entry in (vim.env.PATH or ""):gmatch("[^:]+") do
+for entry in base_path:gmatch("[^:]+") do
   table.insert(path_entries, entry)
 end
 for _, dir in ipairs(extra_paths) do

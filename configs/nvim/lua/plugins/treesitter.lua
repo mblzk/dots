@@ -17,9 +17,7 @@ return {
       vim.api.nvim_create_autocmd("FileType", {
         group = group,
         callback = function(ev)
-          if not vim.treesitter.highlighter.active[ev.buf] then
-            pcall(vim.treesitter.start, ev.buf)
-          end
+          pcall(vim.treesitter.start, ev.buf)
         end,
       })
     end,
