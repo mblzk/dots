@@ -44,7 +44,7 @@ Examples:
 | Name | Contents |
 |---|---|
 | `minimal` | `nvim`, `kitty`, `ranger` |
-| `archgraphical` | `minimal` + `zsh`, `hyprland`, `anyrun`, `dunst`, `eww`, `swaylock` |
+| `archgraphical` | `minimal` + `zsh`, `hyprland`, `anyrun`, `dunst`, `quickshell`, `swaylock` |
 | `deps` | Install-only runtime dependencies: `swayidle`, `slurp` |
 
 ## Package definitions

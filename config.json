@@ -38,11 +38,6 @@
 			"confTgtPath": "$HOME/.config/dunst",
 			"pkgMgrName": "dunst"
 		},
-		"eww": {
-			"confSrcPath": "configs/eww",
-			"confTgtPath": "$HOME/.config/eww",
-			"postMsg": "Remember to build and install eww yourself: https://elkowar.github.io/eww/"
-		},
 		"quickshell": {
 			"confSrcPath": "configs/quickshell",
 			"confTgtPath": "$HOME/.config/quickshell",
