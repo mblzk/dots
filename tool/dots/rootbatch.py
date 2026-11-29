@@ -92,6 +92,13 @@ def build_script(actions: list[Action], ctx: Ctx, target: Target, *, sysupgrade:
                 lines.append(q(argv))
             lines += [ok(a.id) for a in names]
 
+    groups = [a for a in acts if a.kind == "group"]
+    if groups:
+        gpasswd = need_tool(ctx, "gpasswd")
+        for a in groups:
+            if a.op == "+":
+                lines += [q([gpasswd, "-a", a.data["user"], a.data["name"]]), ok(a.id)]
+
     systemctl = None
     units = [a for a in acts if a.kind in ("unit", "unit-off")]
     if units or any(a.kind == "file" and a.data["dst_rel"].startswith("/etc/systemd/") for a in acts):
@@ -119,6 +126,10 @@ def build_script(actions: list[Action], ctx: Ctx, target: Target, *, sysupgrade:
     for a in acts:
         if a.kind == "unit" and a.op == "+":
             lines += [q([systemctl, "enable", *(["--now"] if a.data["now"] else []), "--", a.data["name"]]), ok(a.id)]
+
+    for a in groups:
+        if a.op == "-":
+            lines += [q([gpasswd, "-d", a.data["user"], a.data["name"]]), ok(a.id)]
 
     removals = [a for a in acts if a.kind == "package" and a.op == "-"]
     by_mgr: dict[str, list[Action]] = {}

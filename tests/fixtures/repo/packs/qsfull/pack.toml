@@ -33,6 +33,9 @@ enable = true
 now = true
 when = ["battery-thresholds"]
 
+[[group]]
+name = "systemd-journal"
+
 [probes.battery-thresholds]
 check = "glob_exists"
 path = "/sys/class/power_supply/*/charge_control_end_threshold"

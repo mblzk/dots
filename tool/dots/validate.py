@@ -13,6 +13,7 @@ from .model import (
     Check,
     CheckSpec,
     Collection,
+    Group,
     Cond,
     Link,
     ManifestError,
@@ -282,6 +283,16 @@ def parse_units(fs: list[Fields]) -> tuple[Unit, ...]:
     return tuple(out)
 
 
+def parse_groups(fs: list[Fields]) -> tuple[Group, ...]:
+    out = []
+    for f in fs:
+        out.append(Group(f.str("name", pattern=USER_RE), f.when()))
+        f.done()
+    if len({g.name for g in out}) != len(out):
+        raise ManifestError(f"{fs[0].where}: duplicate group")
+    return tuple(out)
+
+
 def parse_replaces(fs: list[Fields]) -> tuple[Replace, ...]:
     out = []
     for f in fs:
@@ -387,6 +398,7 @@ def load_pack(pack_dir: Path, repo_root: Path) -> Pack:
         links=parse_links(f.tables("link"), repo_root),
         system_files=parse_system_files(f.tables("system_file"), repo_root),
         units=parse_units(f.tables("unit")),
+        groups=parse_groups(f.tables("group")),
         replaces=parse_replaces(f.tables("replaces")),
         probes=parse_probes(f.table("probes")),
         doctor=parse_doctor(f.tables("doctor")),
@@ -536,7 +548,7 @@ def check_references(repo: Repo) -> None:
             if req not in repo.packs:
                 errors.append(f"{where}: requires unknown pack {req!r}")
         conds: list[str] = []
-        items: list[Any] = [*pack.links, *pack.system_files, *pack.units, *pack.replaces, *pack.doctor]
+        items: list[Any] = [*pack.links, *pack.system_files, *pack.units, *pack.groups, *pack.replaces, *pack.doctor]
         for ov_id, ov in pack.overrides.items():
             if ov_id not in repo.targets:
                 errors.append(f"{where}: target.{ov_id}: unknown target")

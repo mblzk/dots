@@ -43,6 +43,7 @@ class Sandbox:
         self.home.mkdir()
         (self.root / "etc").mkdir(parents=True)
         (self.root / "etc/os-release").write_text(f"ID={os_id}\n")
+        (self.root / "etc/group").write_text("root:x:0:\nwheel:x:998:\nsystemd-journal:x:190:\n")
         (self.root / "var/lib/pacman/local").mkdir(parents=True)
         (self.root / "var/lib/dpkg").mkdir(parents=True)
         (self.root / "var/lib/dpkg/status").write_text("")

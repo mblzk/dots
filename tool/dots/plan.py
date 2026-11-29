@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from .model import ROOT_MANAGERS, Ctx, Target
-from .observe import inspect, parent_in_repo, sha256_bytes, sha256_file, unit_enabled
+from .observe import group_member, inspect, invoking_user, parent_in_repo, sha256_bytes, sha256_file, unit_enabled
 from .pkgmgr import PackageDb
 from .probes import read_text
 from .state import State
@@ -189,6 +189,19 @@ class Planner:
             return Action("=", "unit", res.name, aid, label, phase, self.state.item(res.name, aid) is None, data=data)
         return Action("+", "unit", res.name, aid, label, phase, data=data)
 
+    def group(self, res: Resolved, name: str, errors: list[str]) -> Action | None:
+        aid = f"group:{name}"
+        user = invoking_user()
+        member = group_member(user, name, self.ctx)
+        data = {"name": name, "user": user}
+        if member is None:
+            errors.append(f"{res.name}: group missing: {name!r} does not exist in /etc/group (dots does not create groups)")
+            return None
+        label = f"group {name} for {user}"
+        if member:
+            return Action("=", "group", res.name, aid, label, "root", self.state.item(res.name, aid) is None, data=data)
+        return Action("+", "group", res.name, aid, label, "root", note="takes effect after re-login", data=data)
+
     def unit_off(self, res: Resolved, name: str, scope: str) -> Action:
         aid = f"unit-off:{scope}:{name}"
         phase = "root" if scope == "system" else "user"
@@ -237,6 +250,13 @@ class Planner:
         if kind == "unit-off":
             label = f"{rec['name']} ({rec['scope']}) stays disabled"
             return Action("?", kind, pack, aid, label, "user", note="re-enable it yourself if wanted", data=data)
+        if kind == "group":
+            label = f"group {rec['name']} for {rec['user']}"
+            if rec.get("origin") != "created":
+                return Action("?", kind, pack, aid, label, "root", note="was a member before dots; left alone", data=data)
+            if not group_member(rec["user"], rec["name"], ctx):
+                return Action("?", kind, pack, aid, label, "root", note="already not a member", data=data)
+            return Action("-", kind, pack, aid, label, "root", note="takes effect after re-login", data=data)
         if kind == "package":
             label = f"{rec['manager']} {rec['name']}"
             phase = "root"
@@ -260,6 +280,7 @@ def build_plan(ctx: Ctx, target: Target, packs: list[Resolved], state: State, db
     for res in packs:
         actions: list[Action | None] = []
         actions += [pl.package(res, m, n) for m, n in res.packages]
+        actions += [pl.group(res, g.name, plan.errors) for g in res.groups]
         actions += [pl.system_file(res, sf, plan.stamp, plan.errors) for sf in res.system_files]
         actions += [pl.unit(res, u.name, u.scope, u.now) for u in res.units if u.enable]
         for r in res.replaces:
@@ -356,6 +377,8 @@ def record_of(a: Action, origin: str, backup: str = "") -> dict[str, Any]:
         rec = {"kind": a.kind, "name": d["name"], "scope": d["scope"]}
     elif a.kind == "package":
         rec = {"kind": "package", "manager": d["manager"], "name": d["name"]}
+    elif a.kind == "group":
+        rec = {"kind": "group", "name": d["name"], "user": d["user"]}
     else:
         raise ValueError(a.kind)
     rec["origin"] = origin

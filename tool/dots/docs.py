@@ -95,6 +95,7 @@ def pack_section(repo: Repo, pack: Pack) -> list[str]:
         f"- unit `{u.name}` ({u.scope}{', enable' if u.enable else ''}{' --now' if u.now else ''}){when_suffix(u.when)}"
         for u in pack.units
     ]
+    items += [f"- user joins group `{g.name}` (after re-login){when_suffix(g.when)}" for g in pack.groups]
     for r in pack.replaces:
         what = f"`{r.name}` containing `{r.contains}`" if r.kind == "config_line" else f"`{r.name}`"
         items.append(f"- replaces {r.kind} {what} ({r.severity}){when_suffix(r.when)}")

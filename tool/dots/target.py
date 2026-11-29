@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from .model import DotsError, Link, Override, Pack, Replace, Repo, SystemFile, Target, Unit
+from .model import DotsError, Group, Link, Override, Pack, Replace, Repo, SystemFile, Target, Unit
 from .probes import Prober, os_ids
 from .validate import expand_collection
 
@@ -18,6 +18,7 @@ class Resolved:
     links: list[Link] = field(default_factory=list)
     system_files: list[SystemFile] = field(default_factory=list)
     units: list[Unit] = field(default_factory=list)
+    groups: list[Group] = field(default_factory=list)
     replaces: list[Replace] = field(default_factory=list)
     gated: list[tuple[str, str]] = field(default_factory=list)
     override: Override | None = None
@@ -86,6 +87,7 @@ def resolve_pack(pack: Pack, target: Target, prober: Prober) -> Resolved:
         ("link", pack.links if ov is None or ov.links is None else ov.links, res.links),
         ("system_file", pack.system_files if ov is None or ov.system_files is None else ov.system_files, res.system_files),
         ("unit", pack.units if ov is None or ov.units is None else ov.units, res.units),
+        ("group", pack.groups, res.groups),
         ("replaces", pack.replaces, res.replaces),
     )
     for kind, items, sink in groups:

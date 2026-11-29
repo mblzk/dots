@@ -47,6 +47,12 @@ class Unit:
 
 
 @dataclass(frozen=True)
+class Group:
+    name: str
+    when: Cond = ()
+
+
+@dataclass(frozen=True)
 class CheckSpec:
     check: str
     path: str | None = None
@@ -102,6 +108,7 @@ class Pack:
     links: tuple[Link, ...] = ()
     system_files: tuple[SystemFile, ...] = ()
     units: tuple[Unit, ...] = ()
+    groups: tuple[Group, ...] = ()
     replaces: tuple[Replace, ...] = ()
     probes: dict[str, CheckSpec] = field(default_factory=dict)
     doctor: tuple[Check, ...] = ()

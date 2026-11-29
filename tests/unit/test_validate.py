@@ -55,6 +55,7 @@ class TestLoad(ManifestCase):
         self.assertEqual(next(r for r in qs.replaces if r.kind == "config_line").severity, "error")
         self.assertEqual(qs.probes["battery-thresholds"].check, "glob_exists")
         self.assertEqual({c.spec.check for c in qs.doctor}, {"file_contains", "command", "process_absent", "process_running"})
+        self.assertEqual([g.name for g in qs.groups], ["systemd-journal"])
         self.assertEqual(qs.overrides["debian-server"].unsupported, "no Wayland session on servers")
 
     def test_unknown_key_is_an_error(self) -> None:
@@ -146,6 +147,10 @@ class TestReferences(ManifestCase):
         p = self.repo / "targets/arch.toml"
         p.write_text(p.read_text() + 'inherits = "arch-laptop"\n')
         self.assertRejected("inheritance cycle")
+
+    def test_group_name_is_validated(self) -> None:
+        self.replace("qsfull", 'name = "systemd-journal"', 'name = "Bad Group"')
+        self.assertRejected("invalid value 'Bad Group'")
 
     def test_check_arguments_must_match_the_check(self) -> None:
         self.replace("qsfull", 'check = "process_running"\nprocess = "qs"', 'check = "process_running"\nprocess = "qs"\npath = "/x"')

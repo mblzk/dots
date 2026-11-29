@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .model import Check, CheckSpec, Ctx, Target
-from .observe import processes, unit_enabled
+from .observe import processes, read_groups, unit_enabled
 from .pkgmgr import PackageDb
 from .plan import Action, Plan
 from .probes import Prober, read_text, run_probe
@@ -115,6 +115,7 @@ DRIFT = {
     ("file", "!"): ("error", "drift: content differs from the repo and from what dots installed"),
     ("unit", "+"): ("error", "not enabled"),
     ("unit-off", "-"): ("error", "replaced unit is still enabled"),
+    ("group", "+"): ("error", "not a member of the group"),
 }
 
 
@@ -161,6 +162,10 @@ def run(plan: Plan, prober: Prober, state: State, db: PackageDb) -> list[Result]
         r = from_action(a, state)
         if r is not None:
             results.append(r)
+    groups = read_groups(ctx)
+    for a in plan.actions:
+        if a.kind == "group" and a.op == "=" and groups[a.data["name"]][0] not in os.getgroups():
+            results.append(Result(a.pack, f"group {a.data['name']} active in this session", "warn", False, "re-login needed", "log out and back in"))
     for res in plan.packs:
         for c in explicit_checks(res, plan.target, prober):
             ok, detail = run_check(c.spec, ctx)

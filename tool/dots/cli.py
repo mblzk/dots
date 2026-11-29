@@ -374,6 +374,8 @@ def run_root_phase(plan: Plan, state: State, args: argparse.Namespace) -> list[s
 
 
 def print_notes(plan: Plan) -> None:
+    if any(a.kind == "group" for a in plan.changes()):
+        say("note: group membership changes take effect after you log out and back in")
     changed = {a.pack for a in plan.changes()}
     for res in plan.packs:
         if res.name in changed:
