@@ -23,7 +23,8 @@ Singleton {
     }
 
     function killApp(name) {
-        Quickshell.execDetached(["pkill", "-x", "-u", Quickshell.env("USER"), name]);
+        // pkill takes a regular expression; escape the name so it matches literally.
+        Quickshell.execDetached(["pkill", "-x", "-u", Quickshell.env("USER"), name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")]);
         appsAgain.restart();
     }
 
@@ -103,7 +104,8 @@ Singleton {
 
     Process {
         id: appsProc
-        command: ["ps", "-eo", "rss=,comm="]
+        // Own processes only: those are the ones the kill button can act on.
+        command: ["ps", "-u", Quickshell.env("USER"), "-o", "rss=,comm="]
         stdout: StdioCollector {
             onStreamFinished: if (root.appsActive)
                 root._parseApps(text)

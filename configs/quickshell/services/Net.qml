@@ -137,8 +137,11 @@ Singleton {
         onLoaded: root._parseDev(text())
     }
 
-    onIfaceChanged: if (detailed)
-        addr.running = true
+    onIfaceChanged: {
+        requery.restart();
+        if (detailed)
+            Qt.callLater(() => addr.running = true);
+    }
     onDetailedChanged: if (detailed) {
         addr.running = true;
         nmQuery.running = true;

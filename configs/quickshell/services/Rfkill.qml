@@ -15,7 +15,9 @@ Singleton {
             soft: state[r.index]?.soft ?? false,
             hard: state[r.index]?.hard ?? false
         }))
-    readonly property bool allBlocked: radios.length > 0 && radios.every(r => r.soft || r.hard)
+    // Soft blocks only: a hardware switch isn't something the kill switch can undo.
+    readonly property bool allBlocked: radios.length > 0 && radios.every(r => r.soft)
+    property int _failures: 0
 
     function blockAll() {
         Quickshell.execDetached(["rfkill", "block", "all"]);
@@ -43,19 +45,24 @@ Singleton {
             Caps.refresh();
     }
 
+    // Machines without radios have no /dev/rfkill; don't run (or respawn) for nothing.
     Process {
         id: events
-        running: true
+        running: Caps.ready && Caps.radios.length > 0
         command: ["rfkill", "event"]
         stdout: SplitParser {
-            onRead: line => root._onLine(line)
+            onRead: line => {
+                root._failures = 0;
+                root._onLine(line);
+            }
         }
-        onExited: restart.start()
+        onExited: if (root._failures++ < 5)
+            restart.start()
     }
 
     Timer {
         id: restart
-        interval: 5000
-        onTriggered: events.running = true
+        interval: 5000 * Math.pow(2, root._failures)
+        onTriggered: events.running = Caps.radios.length > 0
     }
 }

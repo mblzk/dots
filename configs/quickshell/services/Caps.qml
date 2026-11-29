@@ -34,7 +34,7 @@ Singleton {
     // Runs a command in the user's terminal, e.g. inTerminal(["journalctl", "-b"]).
     function inTerminal(argv) {
         if (terminal !== "")
-            Quickshell.execDetached([terminal, "-e"].concat(argv));
+            Quickshell.execDetached((terminal === "wezterm" ? ["wezterm", "start", "--"] : [terminal, "-e"]).concat(argv));
     }
 
     function refresh() {

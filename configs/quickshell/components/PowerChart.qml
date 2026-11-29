@@ -20,7 +20,9 @@ Item {
 
     readonly property real gap: drawHeight > 0 ? 16 : 0
     readonly property real past: 240
-    readonly property real span: past + (projecting ? Math.max(0, etaMinutes) : 0)
+    // The projection gets at most 1.5× the history's width; a long ETA ends mid-height instead.
+    readonly property real projected: projecting ? Math.min(Math.max(0, etaMinutes), past * 1.5) : 0
+    readonly property real span: past + projected
     readonly property real drawMax: niceMax(Math.max(1, avgWatts, ...bins.map(b => isFinite(b.watts) ? b.watts : 0)))
     property real now: Date.now()
     property real hoverMin: NaN
@@ -111,7 +113,7 @@ Item {
             if (root.projecting) {
                 ctx.strokeStyle = Theme.orange;
                 ctx.lineWidth = root.labels ? 1.2 : 1;
-                dashed(ctx, root.xOf(0), root.yOf(root.percent), w, h1, 4, 3);
+                dashed(ctx, root.xOf(0), root.yOf(root.percent), w, root.yOf(root.percent * (1 - root.projected / Math.max(1, root.etaMinutes))), 4, 3);
             }
             ctx.lineWidth = 1;
             ctx.fillStyle = Theme.alpha(Theme.gray, 0.15);
@@ -181,7 +183,7 @@ Item {
         visible: root.labels && root.projecting
         anchors.right: parent.right
         y: root.height + 3
-        text: root.fmtTime(root.etaMinutes)
+        text: (root.projected < root.etaMinutes ? "empty " : "") + root.fmtTime(root.etaMinutes)
         color: Theme.alpha(Theme.orange, 0.8)
     }
 

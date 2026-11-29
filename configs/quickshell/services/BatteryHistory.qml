@@ -35,15 +35,18 @@ Singleton {
             const t = Number(f[1]), v = Number(f[2]), i = Math.round((t - start) / bin);
             if (i < 0 || i > n || !isFinite(v))
                 continue;
-            const charging = f[3] === "charging" || f[3] === "fully-charged" || f[3] === "pending-charge";
+            // upowerd writes a "0.000 unknown" line each time it starts; it isn't a reading.
+            if (f[3] === "unknown")
+                continue;
+            const discharging = f[3] === "discharging";
             if (f[0] === "c")
                 out[i].pc.push(v);
             else if (f[0] === "r") {
-                if (charging)
+                if (!discharging)
                     out[i].ac = true;
                 else
                     out[i].w.push(v);
-                if (!charging && t > now - 600)
+                if (discharging && t > now - 600)
                     recent.push(v);
             }
         }
