@@ -8,7 +8,13 @@ from pathlib import Path
 from typing import Mapping
 
 from . import docs
-from .model import Ctx, DotsError, Repo
+from .model import Ctx, DotsError, Repo, Target
+from .pkgmgr import PackageDb
+from .plan import Plan, build_plan, render
+from .probes import Prober
+from .state import State, locked
+from .target import Resolved, Selection, detect, get_target, resolve_selection, select
+from .userexec import record_adoptions, run_aur_phase, run_user_phase
 from .validate import expand_collection, load_repo
 
 TOOL_ROOT = Path(__file__).resolve().parents[2]
@@ -156,15 +162,141 @@ def main(argv: list[str], *, manifest_root: Path | None = None, environ: Mapping
         return 130
 
 
-def not_yet(repo: Repo, ctx: Ctx, args: argparse.Namespace) -> int:
-    raise DotsError(f"'{args.cmd}' is not implemented yet")
+def say(msg: str) -> None:
+    print(msg, flush=True)
+
+
+def check_repo_guard(state: State, ctx: Ctx, allow: bool) -> None:
+    if state.repo_root and state.repo_root != str(ctx.repo) and not allow:
+        raise DotsError(
+            f"state was written for the checkout {state.repo_root}, but this is {ctx.repo}. "
+            "Run dots from that checkout, or pass --allow-repo-move to relink everything here."
+        )
+
+
+def pick_target(repo: Repo, state: State, prober: Prober, flag: str | None) -> tuple[Target, str]:
+    if flag:
+        return get_target(repo, flag), "--target"
+    if state.target:
+        return get_target(repo, state.target), "state"
+    return detect(repo, prober), "detected"
+
+
+def pick_selection(repo: Repo, state: State, target: Target, packs: list[str], colls: list[str]) -> tuple[Selection, str]:
+    if packs or colls:
+        return select(repo, packs, colls), "arguments"
+    if state.selection:
+        known = [p for p in state.selection if p in repo.packs]
+        return Selection([], known, []), "state"
+    if not target.default_collection:
+        raise DotsError(f"target {target.id} has no default_collection; name packs or -c COLLECTION")
+    return select(repo, [], [target.default_collection]), f"default collection {target.default_collection}"
+
+
+def prepare(repo: Repo, ctx: Ctx, args: argparse.Namespace, state: State) -> tuple[Plan, list[Resolved], str]:
+    check_repo_guard(state, ctx, getattr(args, "allow_repo_move", False))
+    prober = Prober(repo, ctx)
+    target, how_t = pick_target(repo, state, prober, args.target)
+    sel, how_s = pick_selection(repo, state, target, getattr(args, "packs", []), getattr(args, "collection", []))
+    resolved, warnings = resolve_selection(repo, sel, target, prober)
+    plan = build_plan(ctx, target, resolved, state, PackageDb(ctx))
+    plan.warnings = warnings + plan.warnings
+    header = (
+        f"target: {target.id} ({how_t})\n"
+        f"repo:   {ctx.repo}\n"
+        f"packs:  {' '.join(r.name for r in resolved) or '(none)'} ({how_s})"
+    )
+    return plan, resolved, header
+
+
+def cmd_plan(repo: Repo, ctx: Ctx, args: argparse.Namespace) -> int:
+    state = State.load(ctx.state_dir)
+    plan, _, header = prepare(repo, ctx, args, state)
+    say(header)
+    say(render(plan, full_diff=args.full_diff))
+    if args.show_root_script:
+        show_root_script(plan)
+    if plan.errors:
+        return 1
+    return 2 if plan.changes() else 0
+
+
+def show_root_script(plan: Plan) -> None:
+    say("root script: (none; WP3)")
+
+
+def skip_actions(plan: Plan, args: argparse.Namespace) -> None:
+    for a in plan.actions:
+        if not a.is_change:
+            continue
+        if a.phase == "root" and (args.user_only or not plan.target.privileged):
+            a.op, a.note = "?", "skipped: " + ("--user-only" if args.user_only else f"{plan.target.id} is not privileged")
+        elif a.phase == "aur" and (not args.aur or args.user_only):
+            a.op, a.note = "?", "skipped: needs --aur"
+
+
+def confirm(args: argparse.Namespace, question: str) -> None:
+    if args.yes:
+        return
+    if not sys.stdin.isatty():
+        raise DotsError("not a terminal; pass --yes to proceed without confirmation")
+    if input(f"{question} [y/N] ").strip().lower() not in ("y", "yes"):
+        raise DotsError("aborted")
+
+
+def cmd_apply(repo: Repo, ctx: Ctx, args: argparse.Namespace) -> int:
+    with locked(ctx.state_dir):
+        state = State.load(ctx.state_dir)
+        plan, resolved, header = prepare(repo, ctx, args, state)
+        skip_actions(plan, args)
+        say(header)
+        say(render(plan))
+        if plan.errors:
+            return 1
+        selection = list(dict.fromkeys(state.selection + [r.name for r in resolved]))
+        meta_changed = (state.repo_root, state.target, state.selection) != (str(ctx.repo), plan.target.id, selection)
+        forgets = [a for a in plan.actions if a.op == "?" and a.data.get("forget")]
+        if not plan.changes() and not plan.adoptions() and not forgets and not meta_changed:
+            say("nothing to do")
+            return 0
+        if plan.changes():
+            confirm(args, "Apply these changes?")
+        record_adoptions(plan, state)
+        state.set_meta(ctx.repo, plan.target.id, selection)
+        state.save()
+        if plan.changes():
+            say("applying:")
+        errors = run_root_phase(plan, state, args)
+        if errors:
+            for e in errors:
+                say(f"error: {e}")
+            say("stopped before the user phase; nothing in your home was changed")
+            return 1
+        errors += run_aur_phase(plan, state, say)
+        errors += run_user_phase(plan, state, say)
+        print_notes(plan)
+        for e in errors:
+            say(f"error: {e}")
+        return 1 if errors else 0
+
+
+def run_root_phase(plan: Plan, state: State, args: argparse.Namespace) -> list[str]:
+    if plan.phase("root"):
+        return ["root changes are not supported yet; use --user-only"]
+    return []
+
+
+def print_notes(plan: Plan) -> None:
+    changed = {a.pack for a in plan.changes()}
+    for res in plan.packs:
+        if res.name in changed:
+            for note in res.pack.notes:
+                say(f"note ({res.name}): {note}")
 
 
 HANDLERS = {
     "list": cmd_list,
     "docs": cmd_docs,
-    "plan": not_yet,
-    "apply": not_yet,
-    "doctor": not_yet,
-    "uninstall": not_yet,
+    "plan": cmd_plan,
+    "apply": cmd_apply,
 }
