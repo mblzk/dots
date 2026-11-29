@@ -6,13 +6,24 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import qs
 import qs.bar
+import qs.observatory
 import qs.services
 
 ShellRoot {
+    id: root
+
+    readonly property bool observatoryShown: Hyprland.monitors.values.some(m => m.activeWorkspace && m.activeWorkspace.toplevels.values.length === 0)
+
     Variants {
         model: Quickshell.screens
 
         Bar {}
+    }
+
+    Variants {
+        model: Quickshell.screens
+
+        Observatory {}
     }
 
     LazyLoader {
@@ -42,7 +53,12 @@ ShellRoot {
     Binding {
         target: BatteryHistory
         property: "active"
-        value: Popups.open === "pwr"
+        value: Popups.open === "pwr" || root.observatoryShown
+    }
+    Binding {
+        target: Journal
+        property: "active"
+        value: root.observatoryShown
     }
 
     IpcHandler {
