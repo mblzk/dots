@@ -1,0 +1,56 @@
+//@ pragma UseQApplication
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import qs.bar
+import qs.services
+
+ShellRoot {
+    Variants {
+        model: Quickshell.screens
+
+        Bar {}
+    }
+
+    IpcHandler {
+        target: "bar"
+
+        function state(): string {
+            return JSON.stringify({
+                cpu: {
+                    usage: Cpu.usage,
+                    temp: Cpu.temp,
+                    avgMhz: Cpu.avgMhz,
+                    cores: Cpu.coreUsage.length,
+                    history: Cpu.history.length
+                },
+                memory: {
+                    used: Memory.used,
+                    total: Memory.total,
+                    swapUsed: Memory.swapUsed,
+                    swapTotal: Memory.swapTotal
+                },
+                net: {
+                    iface: Net.iface,
+                    up: Net.up,
+                    down: Net.down,
+                    ssid: Net.ssid,
+                    signal: Net.signal
+                },
+                battery: {
+                    available: Battery.available,
+                    percent: Battery.percent,
+                    charging: Battery.charging,
+                    discharging: Battery.discharging,
+                    watts: Battery.watts,
+                    secondsLeft: Battery.secondsLeft
+                },
+                dunst: {
+                    paused: Dunst.paused,
+                    waiting: Dunst.waiting
+                }
+            });
+        }
+    }
+}
