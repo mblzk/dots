@@ -7,10 +7,10 @@ import sys
 from pathlib import Path
 from typing import Mapping
 
-from . import docs
+from . import docs, rootbatch
 from .model import Ctx, DotsError, Repo, Target
 from .pkgmgr import PackageDb
-from .plan import Plan, build_plan, render
+from .plan import Plan, build_plan, origin_for, record_of, render
 from .probes import Prober
 from .state import State, locked
 from .target import Resolved, Selection, detect, get_target, resolve_selection, select
@@ -222,7 +222,10 @@ def cmd_plan(repo: Repo, ctx: Ctx, args: argparse.Namespace) -> int:
 
 
 def show_root_script(plan: Plan) -> None:
-    say("root script: (none; WP3)")
+    script = rootbatch.build_script(plan.actions, plan.ctx, plan.target)
+    say("root script:" if script else "root script: (nothing needs root)")
+    if script:
+        say(script.rstrip("\n"))
 
 
 def skip_actions(plan: Plan, args: argparse.Namespace) -> None:
@@ -281,8 +284,26 @@ def cmd_apply(repo: Repo, ctx: Ctx, args: argparse.Namespace) -> int:
 
 
 def run_root_phase(plan: Plan, state: State, args: argparse.Namespace) -> list[str]:
-    if plan.phase("root"):
-        return ["root changes are not supported yet; use --user-only"]
+    script = rootbatch.build_script(plan.actions, plan.ctx, plan.target, sysupgrade=getattr(args, "sysupgrade", False))
+    if script is None:
+        return []
+    ctx = plan.ctx
+    say("root phase: " + ("fake root, running as you" if ctx.fake else f"running one batch through {ctx.priv}"))
+    code, done = rootbatch.run(script, ctx)
+    for a in plan.phase("root"):
+        if a.id not in done:
+            continue
+        if a.data.get("forget"):
+            state.forget(a.pack, a.id)
+        else:
+            state.record(a.pack, a.id, record_of(a, origin_for(a, state), a.data.get("backup", "") if a.kind == "file" else ""))
+        say(f"  {a.op} {a.label}")
+    state.save()
+    if code != 0:
+        return [f"root phase failed (exit {code}); {len(done)} finished step(s) were recorded"]
+    missing = [a.label for a in plan.phase("root") if a.id not in done]
+    if missing:
+        return [f"root phase did not confirm: {', '.join(missing)}"]
     return []
 
 

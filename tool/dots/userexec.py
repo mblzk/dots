@@ -132,7 +132,7 @@ def run_user_phase(plan: Plan, state: State, say: Say) -> list[str]:
             errors.append(f"{a.pack}: {a.label}: {exc}")
             say(f"  failed: {a.label}: {exc}")
             continue
-        if a.op == "-":
+        if a.data.get("forget"):
             state.forget(a.pack, a.id)
         else:
             state.record(a.pack, a.id, record_of(a, origin_for(a, state), backup))
