@@ -22,12 +22,20 @@ Singleton {
     property string pkgManager: ""
     property string pkgLog: ""
     property string zone: ""
+    property string terminal: ""
+    property string monitor: ""
     property real lat: NaN
     property real lon: NaN
 
     readonly property bool hasBattery: batteries.length > 0
     readonly property bool hasChargeLimit: batteries.some(b => b.endThreshold)
     readonly property bool hasLocation: !isNaN(lat) && !isNaN(lon)
+
+    // Runs a command in the user's terminal, e.g. inTerminal(["journalctl", "-b"]).
+    function inTerminal(argv) {
+        if (terminal !== "")
+            Quickshell.execDetached([terminal, "-e"].concat(argv));
+    }
 
     function refresh() {
         probe.running = true;
@@ -43,7 +51,7 @@ Singleton {
     }
 
     function _parse(txt) {
-        let model = "", threads = 0, tempPath = "", pkgManager = "", pkgLog = "", zone = "", lat = NaN, lon = NaN, override = null;
+        let terminal = "", monitor = "", model = "", threads = 0, tempPath = "", pkgManager = "", pkgLog = "", zone = "", lat = NaN, lon = NaN, override = null;
         const batteries = [], interfaces = [], radios = [];
         for (const line of txt.split("\n")) {
             const f = line.split("|");
@@ -75,6 +83,12 @@ Singleton {
                     [lat, lon] = c;
                 break;
             }
+            case "term":
+                terminal = f[1];
+                break;
+            case "monitor":
+                monitor = f[1];
+                break;
             case "loc":
                 override = [parseFloat(f[1]), parseFloat(f[2])];
                 break;
@@ -91,6 +105,8 @@ Singleton {
         root.pkgManager = pkgManager;
         root.pkgLog = pkgLog;
         root.zone = zone;
+        root.terminal = terminal;
+        root.monitor = monitor;
         root.lat = lat;
         root.lon = lon;
         ready = true;

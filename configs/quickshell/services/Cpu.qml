@@ -13,6 +13,7 @@ Singleton {
     property var coreMhz: []
     readonly property real avgMhz: coreMhz.length ? coreMhz.reduce((a, b) => a + b, 0) / coreMhz.length : 0
     property real temp: -1
+    property var load: []
     readonly property Series history: Series {
         length: Sampler.shortLength
     }
@@ -61,6 +62,12 @@ Singleton {
     }
 
     FileView {
+        id: loadavg
+        path: "/proc/loadavg"
+        onLoaded: root.load = text().split(" ").slice(0, 3).map(Number)
+    }
+
+    FileView {
         id: tempFile
         path: Caps.tempPath
         onLoaded: root.temp = parseInt(text()) / 1000
@@ -71,6 +78,7 @@ Singleton {
         function onTick() {
             stat.reload();
             cpuinfo.reload();
+            loadavg.reload();
             if (Caps.tempPath !== "")
                 tempFile.reload();
         }

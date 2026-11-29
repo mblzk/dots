@@ -45,6 +45,13 @@ if [ -r /var/log/pacman.log ]; then echo "pkg|pacman|/var/log/pacman.log"
 elif [ -r /var/log/apt/history.log ]; then echo "pkg|apt|/var/log/apt/history.log"
 fi
 
+for t in "$TERMINAL" kitty foot alacritty wezterm xterm; do
+    [ -n "$t" ] && command -v "$t" >/dev/null 2>&1 && { echo "term|$t"; break; }
+done
+for m in btop htop top; do
+    command -v "$m" >/dev/null 2>&1 && { echo "monitor|$m"; break; }
+done
+
 zone=$(readlink -f /etc/localtime 2>/dev/null | sed 's|.*/zoneinfo/||')
 # zone1970.tab omits zones merged since 1970 (e.g. Europe/Stockholm); zone.tab lists them all.
 if [ -n "$zone" ]; then

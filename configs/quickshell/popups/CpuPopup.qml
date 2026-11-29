@@ -7,224 +7,204 @@ import qs.services
 BarPopup {
     id: root
 
-    component SectionTitle: Label {
-        font.pixelSize: 11
-        color: Theme.alpha(Theme.gray, 0.45)
-    }
+    property string range: "short"
+    readonly property var series: range === "short" ? Cpu.history : Cpu.longHistory
+    readonly property string shortLabel: Math.round(Sampler.shortLength * Sampler.interval / 60000) + "m"
+    property int hoveredThread: -1
+    property string armed: ""
 
-    component Divider: Rectangle {
-        Layout.fillWidth: true
-        implicitHeight: 1
-        color: Theme.alpha(Theme.gray, 0.08)
-    }
-
-    component UsageBar: Rectangle {
-        property real value: 0
-        property color fill: value > 70 ? Theme.red : value > 40 ? Theme.orange : Theme.green
-
-        Layout.fillWidth: true
-        implicitHeight: 8
-        radius: 3
-        color: Theme.alpha(Theme.gray, 0.08)
-
-        Rectangle {
-            width: parent.width * Math.min(Math.max(parent.value, 0), 100) / 100
-            height: parent.height
-            radius: 3
-            color: parent.fill
-        }
-    }
-
-    component HeaderStat: ColumnLayout {
-        property alias value: v.text
-        property alias valueColor: v.color
-        property alias caption: c.text
-
-        Layout.fillWidth: true
-        Layout.preferredWidth: 1
-        spacing: 2
-
-        Label {
-            id: v
-            Layout.alignment: Qt.AlignHCenter
-            font.pixelSize: 26
-            font.bold: true
-        }
-        Label {
-            id: c
-            Layout.alignment: Qt.AlignHCenter
-            font.pixelSize: 10
-            color: Theme.alpha(Theme.gray, 0.4)
-        }
-    }
-
-    component BarRow: RowLayout {
-        property alias label: l.text
-        property alias detail: d.text
-        property alias value: bar.value
-        property alias fill: bar.fill
-        property alias percent: p.text
-
-        Layout.fillWidth: true
-        spacing: 8
-
-        Label {
-            id: l
-            Layout.preferredWidth: 50
-            font.pixelSize: 13
-            color: Theme.alpha(Theme.gray, 0.7)
-        }
-        Label {
-            id: d
-            Layout.preferredWidth: 45
-            visible: text !== ""
-            font.pixelSize: 11
-            color: Theme.alpha(Theme.gray, 0.35)
-        }
-        UsageBar {
-            id: bar
-        }
-        Label {
-            id: p
-            Layout.preferredWidth: 38
-            horizontalAlignment: Text.AlignRight
-            font.pixelSize: 13
-            font.bold: true
-        }
+    Timer {
+        id: disarm
+        interval: 3000
+        onTriggered: root.armed = ""
     }
 
     ColumnLayout {
         width: parent.width
-        spacing: 10
+        spacing: 4
+
+        PanelHeader {
+            title: "CPU"
+            detail: Caps.cpuModel + (Caps.threads ? ` · ${Caps.threads} threads` : "")
+        }
 
         RowLayout {
             Layout.fillWidth: true
+            Layout.bottomMargin: 6
 
-            HeaderStat {
-                value: "\u{F035B} " + Math.round(Cpu.usage) + "%"
-                valueColor: Theme.orange
-                caption: "CPU Usage"
+            Label {
+                text: Math.round(Cpu.usage) + "%"
+                font.pixelSize: Theme.bigSize
             }
-            HeaderStat {
-                value: Cpu.temp < 0 ? "N/A" : Math.round(Cpu.temp) + "°C"
-                valueColor: Cpu.temp < 0 ? Theme.gray : Cpu.temp > 80 ? Theme.red : Cpu.temp > 60 ? Theme.orange : Theme.green
-                caption: "Temperature"
+            Item {
+                Layout.fillWidth: true
             }
-            HeaderStat {
-                value: (Cpu.avgMhz / 1000).toFixed(2) + " GHz"
-                caption: "Avg Frequency"
+            Label {
+                color: Theme.g45
+                text: (Cpu.avgMhz / 1000).toFixed(2) + " GHz" + (Cpu.temp >= 0 ? ` · ${Math.round(Cpu.temp)}°C` : "")
             }
         }
 
-        Divider {}
+        Section {
+            title: "USAGE"
 
-        SectionTitle {
-            text: "Per-Core Usage"
-        }
-        Repeater {
-            model: Cpu.coreUsage.length
-
-            delegate: BarRow {
-                required property int index
-                label: "cpu" + index
-                detail: ((Cpu.coreMhz[index] ?? 0) / 1000).toFixed(1) + "G"
-                value: Cpu.coreUsage[index] ?? 0
-                percent: Math.round(Cpu.coreUsage[index] ?? 0) + "%"
+            Tabs {
+                options: ["short", "long"]
+                labels: ({
+                        short: root.shortLabel,
+                        long: "15m"
+                    })
+                current: root.range
+                onPicked: v => root.range = v
             }
         }
 
-        Divider {}
-
-        SectionTitle {
-            text: "Memory"
-        }
-        BarRow {
-            label: "RAM"
-            value: Memory.usedPercent
-            fill: Theme.orange
-            percent: Math.round(Memory.usedPercent) + "%"
-        }
-        Label {
-            Layout.leftMargin: 58
-            font.pixelSize: 11
-            color: Theme.alpha(Theme.gray, 0.4)
-            text: `${(Memory.used / 1073741824).toFixed(1)} GiB / ${(Memory.total / 1073741824).toFixed(1)} GiB`
-        }
-        BarRow {
-            visible: Memory.swapTotal > 0
-            label: "Swap"
-            value: Memory.swapPercent
-            fill: Theme.alpha(Theme.orange, 0.55)
-            percent: Math.round(Memory.swapPercent) + "%"
-        }
-
-        Divider {}
-
-        SectionTitle {
-            text: "Top Processes"
-        }
-        GridLayout {
-            Layout.fillWidth: true
-            columns: 3
-            rowSpacing: 6
-
-            Repeater {
-                model: ["NAME", "CPU%", "MEM%"]
-
-                delegate: Label {
-                    required property string modelData
-                    required property int index
-                    Layout.fillWidth: index === 0
-                    Layout.preferredWidth: index === 0 ? -1 : 100
-                    horizontalAlignment: index === 0 ? Text.AlignLeft : Text.AlignRight
-                    font.pixelSize: 10
-                    color: Theme.alpha(Theme.gray, 0.3)
-                    text: modelData
-                }
-            }
-
-            Repeater {
-                model: Processes.list.length * 3
-
-                delegate: Label {
-                    required property int index
-                    readonly property int row: Math.floor(index / 3)
-                    readonly property int col: index % 3
-                    readonly property var proc: Processes.list[row]
-
-                    Layout.fillWidth: col === 0
-                    Layout.preferredWidth: col === 0 ? -1 : 100
-                    horizontalAlignment: col === 0 ? Text.AlignLeft : Text.AlignRight
-                    elide: Text.ElideRight
-                    font.pixelSize: 13
-                    font.bold: row === 0
-                    color: row === 0 ? Theme.orange : Theme.alpha(Theme.gray, 0.7)
-                    text: !proc ? "" : col === 0 ? proc.name : col === 1 ? proc.cpu.toFixed(1) + "%" : proc.mem.toFixed(1) + "%"
-                }
-            }
-        }
-
-        Divider {}
-
-        SectionTitle {
-            text: "Usage"
-        }
         Chart {
             Layout.fillWidth: true
-            Layout.topMargin: 4
+            Layout.topMargin: 6
             implicitHeight: 54
             grid: true
-            capacity: Sampler.shortLength
+            capacity: root.range === "short" ? Sampler.shortLength : Sampler.longLength
             floor: 25
             axisFmt: v => v + "%"
-            times: Cpu.history.times
+            timeFmt: t => Qt.formatTime(new Date(t), root.range === "short" ? "hh:mm:ss" : "hh:mm")
+            times: root.series.times
             series: [{
-                    values: Cpu.history.values,
+                    values: root.series.values,
                     color: Theme.orange,
                     fill: Theme.alpha(Theme.orange, 0.16),
-                    name: "cpu",
+                    name: root.range === "short" ? "cpu" : "cpu · avg",
                     fmt: v => v.toFixed(1) + "%"
                 }]
+        }
+        RowLayout {
+            Layout.fillWidth: true
+
+            Label {
+                text: "−" + (root.range === "short" ? root.shortLabel : "15m")
+                color: Theme.alpha(Theme.gray, 0.3)
+                font.pixelSize: Theme.labelSize
+            }
+            Item {
+                Layout.fillWidth: true
+            }
+            Label {
+                text: "now"
+                color: Theme.alpha(Theme.gray, 0.3)
+                font.pixelSize: Theme.labelSize
+            }
+        }
+
+        Section {
+            title: "THREADS"
+
+            Label {
+                visible: Cpu.load.length === 3
+                text: "load " + Cpu.load.map(v => v.toFixed(2)).join(" · ")
+                color: Theme.g25
+                font.pixelSize: Theme.headerSize
+            }
+        }
+
+        Item {
+            Layout.fillWidth: true
+            Layout.topMargin: 4
+            implicitHeight: 34
+
+            Row {
+                id: threads
+                width: parent.width
+                spacing: 4
+
+                Repeater {
+                    model: Cpu.coreUsage.length
+
+                    delegate: Column {
+                        id: thread
+
+                        required property int index
+
+                        width: (threads.width - (Cpu.coreUsage.length - 1) * threads.spacing) / Cpu.coreUsage.length
+                        spacing: 3
+
+                        Rectangle {
+                            width: parent.width
+                            height: 20
+                            color: Theme.g07
+
+                            Rectangle {
+                                anchors.bottom: parent.bottom
+                                width: parent.width
+                                height: parent.height * Math.min(100, Cpu.coreUsage[thread.index] ?? 0) / 100
+                                color: Theme.orange
+                            }
+                            HoverHandler {
+                                onHoveredChanged: root.hoveredThread = hovered ? thread.index : (root.hoveredThread === thread.index ? -1 : root.hoveredThread)
+                            }
+                        }
+                        Label {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: thread.index
+                            font.pixelSize: 9
+                            color: root.hoveredThread === thread.index ? Theme.orange : Theme.g25
+                        }
+                    }
+                }
+            }
+
+            Readout {
+                visible: root.hoveredThread >= 0
+                z: 10
+                y: -height - 6
+                x: {
+                    const w = threads.width / Math.max(1, Cpu.coreUsage.length);
+                    return Math.max(-10, Math.min(parent.width - width + 10, (root.hoveredThread + 0.5) * w - width / 2));
+                }
+                title: "thread " + root.hoveredThread
+                rows: root.hoveredThread < 0 ? [] : [["load", (Cpu.coreUsage[root.hoveredThread] ?? 0).toFixed(0) + "%"], ["clock", ((Cpu.coreMhz[root.hoveredThread] ?? 0) / 1000).toFixed(2) + " GHz"]]
+            }
+        }
+
+        Section {
+            title: "TOP PROCESSES"
+        }
+
+        Repeater {
+            model: Processes.list
+
+            delegate: ProcRow {
+                required property var modelData
+                name: modelData.name
+                sub: String(modelData.pid)
+                fraction: modelData.cpu / 100
+                value: modelData.cpu.toFixed(1) + "%"
+                armed: root.armed === String(modelData.pid)
+                onArm: {
+                    root.armed = String(modelData.pid);
+                    disarm.restart();
+                }
+                onKill: {
+                    root.armed = "";
+                    Processes.kill(modelData.pid);
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.topMargin: 8
+            visible: Caps.monitor !== ""
+
+            Item {
+                Layout.fillWidth: true
+            }
+            FlatButton {
+                text: "OPEN " + Caps.monitor.toUpperCase() + " ↗"
+                onClicked: {
+                    Caps.inTerminal([Caps.monitor]);
+                    root.dismissed();
+                }
+            }
         }
     }
 }

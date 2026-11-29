@@ -23,10 +23,26 @@ ShellRoot {
         }
     }
 
+    // On-demand sampling: each runs only while the panel that shows it is open.
     Binding {
         target: Processes
         property: "active"
         value: Popups.open === "cpu"
+    }
+    Binding {
+        target: Processes
+        property: "appsActive"
+        value: Popups.open === "mem"
+    }
+    Binding {
+        target: Net
+        property: "detailed"
+        value: Popups.open === "net"
+    }
+    Binding {
+        target: BatteryHistory
+        property: "active"
+        value: Popups.open === "pwr"
     }
 
     IpcHandler {
@@ -42,6 +58,10 @@ ShellRoot {
 
         function toggleCalendar(): void {
             Popups.toggle("calendar", focusedScreen());
+        }
+
+        function toggle(name: string): void {
+            Popups.toggle(name, focusedScreen());
         }
 
         function state(): string {

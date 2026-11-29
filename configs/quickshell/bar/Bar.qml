@@ -90,4 +90,28 @@ PanelWindow {
         open: Popups.isOpen("cpu", bar.screen.name)
         onDismissed: Popups.dismiss("cpu")
     }
+
+    MemPopup {
+        screen: bar.screen
+        target: status.memItem
+        keepOpenFor: [bar]
+        open: Popups.isOpen("mem", bar.screen.name)
+        onDismissed: Popups.dismiss("mem")
+    }
+
+    NetPopup {
+        screen: bar.screen
+        target: status.netItem
+        keepOpenFor: [bar]
+        open: Popups.isOpen("net", bar.screen.name)
+        onDismissed: Popups.dismiss("net")
+    }
+
+    PwrPopup {
+        screen: bar.screen
+        target: status.pwrItem
+        keepOpenFor: [bar]
+        open: Popups.isOpen("pwr", bar.screen.name)
+        onDismissed: Popups.dismiss("pwr")
+    }
 }
