@@ -12,8 +12,8 @@ QtObject {
     property int _n: 0
 
     function push(v) {
-        times = times.concat([Date.now()]).slice(-length);
         values = values.concat([v]).slice(-length);
+        times = times.concat([Date.now()]).slice(-length);
     }
 
     function accumulate(v) {

@@ -20,7 +20,10 @@ for n in /sys/class/net/*; do
     if [ -d "$n/wireless" ] || [ -e "$n/phy80211" ]; then kind=wifi
     elif [ "$devtype" = wwan ]; then kind=wwan
     elif [ "$devtype" = wireguard ]; then kind=wireguard
-    elif [ -e "$n/tun_flags" ]; then kind=tun
+    elif [ -e "$n/tun_flags" ]; then
+        # IFF_TAP (0x2) marks VM taps such as libvirt's vnetN, not VPN tunnels.
+        [ $(( $(cat "$n/tun_flags") & 2 )) -ne 0 ] && continue
+        kind=tun
     elif [ -e "$n/device" ] && [ "$(cat "$n/type")" = 1 ]; then kind=ethernet
     else continue
     fi
@@ -43,9 +46,13 @@ elif [ -r /var/log/apt/history.log ]; then echo "pkg|apt|/var/log/apt/history.lo
 fi
 
 zone=$(readlink -f /etc/localtime 2>/dev/null | sed 's|.*/zoneinfo/||')
-if [ -n "$zone" ] && [ -r /usr/share/zoneinfo/zone1970.tab ]; then
-    coords=$(awk -F '\t' -v z="$zone" '$3 == z { print $2; exit }' /usr/share/zoneinfo/zone1970.tab)
-    [ -n "$coords" ] && echo "zone|$zone|$coords"
+# zone1970.tab omits zones merged since 1970 (e.g. Europe/Stockholm); zone.tab lists them all.
+if [ -n "$zone" ]; then
+    for tab in /usr/share/zoneinfo/zone1970.tab /usr/share/zoneinfo/zone.tab; do
+        [ -r "$tab" ] || continue
+        coords=$(awk -F '\t' -v z="$zone" '$3 == z { print $2; exit }' "$tab")
+        [ -n "$coords" ] && { echo "zone|$zone|$coords"; break; }
+    done
 fi
 
 local_conf=${XDG_CONFIG_HOME:-$HOME/.config}/quickshell-local.conf

@@ -26,6 +26,11 @@ Singleton {
             query.running = true;
             return;
         }
+        if (line.includes("does not have an owner")) {
+            paused = false;
+            waiting = 0;
+            return;
+        }
         if (!line.includes("org.dunstproject.cmd0"))
             return;
         const p = line.match(/'paused': <(true|false)>/);

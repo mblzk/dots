@@ -91,9 +91,6 @@ ShellRoot {
                 sampler: {
                     interval: Sampler.interval
                 },
-                net2: {
-                    upHistory: Net.upHistory.values.length
-                },
                 dunst: {
                     paused: Dunst.paused,
                     waiting: Dunst.waiting

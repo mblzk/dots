@@ -17,18 +17,18 @@ Singleton {
     signal tick
     signal longTick
 
-    property real _lastLong: 0
+    // Elapsed tick time rather than wall-clock time, so a clock step can't stall longTick.
+    property int _elapsed: 0
 
     Timer {
         interval: root.interval
         running: true
         repeat: true
-        triggeredOnStart: true
         onTriggered: {
             root.tick();
-            const now = Date.now();
-            if (now - root._lastLong >= root.longInterval - 250) {
-                root._lastLong = now;
+            root._elapsed += root.interval;
+            if (root._elapsed >= root.longInterval) {
+                root._elapsed = 0;
                 root.longTick();
             }
         }
