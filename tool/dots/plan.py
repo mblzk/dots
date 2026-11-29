@@ -293,7 +293,7 @@ def build_uninstall(ctx: Ctx, target: Target, names: list[str], state: State, db
     keep_pkgs = {
         aid for other, entry in state.packs.items() if other not in names for aid in entry.get("items", {}) if aid.startswith("pkg:")
     }
-    for name in reversed(names):
+    for name in [p for p in reversed(list(state.packs)) if p in names]:
         items = list(state.packs.get(name, {}).get("items", {}).items())
         for aid, rec in reversed(items):
             plan.actions.append(

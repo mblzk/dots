@@ -4,13 +4,14 @@ import argparse
 import os
 import shutil
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping
 
-from . import docs, rootbatch
+from . import docs, doctor, rootbatch
 from .model import Ctx, DotsError, Repo, Target
 from .pkgmgr import PackageDb
-from .plan import Plan, build_plan, origin_for, record_of, render
+from .plan import Plan, build_plan, build_uninstall, origin_for, record_of, render
 from .probes import Prober
 from .state import State, locked
 from .target import Resolved, Selection, detect, get_target, resolve_selection, select
@@ -193,8 +194,17 @@ def pick_selection(repo: Repo, state: State, target: Target, packs: list[str], c
     return select(repo, [], [target.default_collection]), f"default collection {target.default_collection}"
 
 
-def prepare(repo: Repo, ctx: Ctx, args: argparse.Namespace, state: State) -> tuple[Plan, list[Resolved], str]:
-    check_repo_guard(state, ctx, getattr(args, "allow_repo_move", False))
+@dataclass
+class Session:
+    plan: Plan
+    resolved: list[Resolved]
+    header: str
+    prober: Prober
+
+
+def prepare(repo: Repo, ctx: Ctx, args: argparse.Namespace, state: State, *, guard: bool = True) -> Session:
+    if guard:
+        check_repo_guard(state, ctx, getattr(args, "allow_repo_move", False))
     prober = Prober(repo, ctx)
     target, how_t = pick_target(repo, state, prober, args.target)
     sel, how_s = pick_selection(repo, state, target, getattr(args, "packs", []), getattr(args, "collection", []))
@@ -206,13 +216,14 @@ def prepare(repo: Repo, ctx: Ctx, args: argparse.Namespace, state: State) -> tup
         f"repo:   {ctx.repo}\n"
         f"packs:  {' '.join(r.name for r in resolved) or '(none)'} ({how_s})"
     )
-    return plan, resolved, header
+    return Session(plan, resolved, header, prober)
 
 
 def cmd_plan(repo: Repo, ctx: Ctx, args: argparse.Namespace) -> int:
     state = State.load(ctx.state_dir)
-    plan, _, header = prepare(repo, ctx, args, state)
-    say(header)
+    sess = prepare(repo, ctx, args, state)
+    plan = sess.plan
+    say(sess.header)
     say(render(plan, full_diff=args.full_diff))
     if args.show_root_script:
         show_root_script(plan)
@@ -250,13 +261,14 @@ def confirm(args: argparse.Namespace, question: str) -> None:
 def cmd_apply(repo: Repo, ctx: Ctx, args: argparse.Namespace) -> int:
     with locked(ctx.state_dir):
         state = State.load(ctx.state_dir)
-        plan, resolved, header = prepare(repo, ctx, args, state)
+        sess = prepare(repo, ctx, args, state)
+        plan = sess.plan
         skip_actions(plan, args)
-        say(header)
+        say(sess.header)
         say(render(plan))
         if plan.errors:
             return 1
-        selection = list(dict.fromkeys(state.selection + [r.name for r in resolved]))
+        selection = list(dict.fromkeys(state.selection + [r.name for r in sess.resolved]))
         meta_changed = (state.repo_root, state.target, state.selection) != (str(ctx.repo), plan.target.id, selection)
         forgets = [a for a in plan.actions if a.op == "?" and a.data.get("forget")]
         if not plan.changes() and not plan.adoptions() and not forgets and not meta_changed:
@@ -278,6 +290,60 @@ def cmd_apply(repo: Repo, ctx: Ctx, args: argparse.Namespace) -> int:
         errors += run_aur_phase(plan, state, say)
         errors += run_user_phase(plan, state, say)
         print_notes(plan)
+        for e in errors:
+            say(f"error: {e}")
+        post_doctor(repo, ctx, args, state)
+        return 1 if errors else 0
+
+
+def post_doctor(repo: Repo, ctx: Ctx, args: argparse.Namespace, state: State) -> None:
+    sess = prepare(repo, ctx, argparse.Namespace(target=None, packs=[], collection=[]), state, guard=False)
+    text, _ = doctor.render(doctor.run(sess.plan, sess.prober, state, PackageDb(ctx)), verbose=False)
+    say(text)
+
+
+def cmd_doctor(repo: Repo, ctx: Ctx, args: argparse.Namespace) -> int:
+    state = State.load(ctx.state_dir)
+    sess = prepare(repo, ctx, args, state, guard=False)
+    say(sess.header)
+    results = doctor.run(sess.plan, sess.prober, state, PackageDb(ctx))
+    if state.repo_root and state.repo_root != str(ctx.repo):
+        results.insert(0, doctor.Result("-", "repo", "error", False, f"state belongs to {state.repo_root}", "use that checkout"))
+    text, errors = doctor.render(results, args.verbose)
+    say(text)
+    return 1 if errors else 0
+
+
+def cmd_uninstall(repo: Repo, ctx: Ctx, args: argparse.Namespace) -> int:
+    with locked(ctx.state_dir):
+        state = State.load(ctx.state_dir)
+        unknown = [p for p in args.packs if p not in state.packs]
+        if unknown:
+            raise DotsError(f"not installed: {', '.join(unknown)} (see: dots list installed)")
+        for other in state.packs:
+            if other in args.packs or other not in repo.packs:
+                continue
+            needs = [p for p in repo.packs[other].requires if p in args.packs]
+            if needs and not args.force:
+                raise DotsError(f"{other} requires {', '.join(needs)}; uninstall {other} too, or pass --force")
+        target = get_target(repo, state.target) if state.target else detect(repo, Prober(repo, ctx))
+        plan = build_uninstall(ctx, target, args.packs, state, PackageDb(ctx), force=args.force, remove_packages=args.remove_packages)
+        say(f"uninstall: {' '.join(args.packs)} (target {target.id})")
+        say(render(plan))
+        if args.dry_run:
+            return 0
+        if plan.changes():
+            confirm(args, "Uninstall?")
+        errors = run_root_phase(plan, state, args)
+        if not errors:
+            errors += run_user_phase(plan, state, say)
+        for a in plan.actions:
+            if a.op == "?":
+                state.forget(a.pack, a.id)
+        for name in args.packs:
+            if not state.packs.get(name, {}).get("items"):
+                state.drop_pack(name)
+        state.save()
         for e in errors:
             say(f"error: {e}")
         return 1 if errors else 0
@@ -320,4 +386,6 @@ HANDLERS = {
     "docs": cmd_docs,
     "plan": cmd_plan,
     "apply": cmd_apply,
+    "doctor": cmd_doctor,
+    "uninstall": cmd_uninstall,
 }
