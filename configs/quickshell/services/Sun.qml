@@ -1,0 +1,73 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+
+// Sunrise and sunset from local maths (the suncalc algorithm) and the discovered location;
+// recomputed once a day, never fetched.
+Singleton {
+    id: root
+
+    property date sunrise: new Date(NaN)
+    property date sunset: new Date(NaN)
+    // Minutes of daylight today, and the change since yesterday.
+    property real dayLength: 0
+    property real dayDelta: 0
+    readonly property bool valid: !isNaN(sunrise.getTime()) && !isNaN(sunset.getTime())
+    readonly property real nowMinutes: clock.hours * 60 + clock.minutes
+    readonly property bool isDay: valid && nowMinutes > minutesOf(sunrise) && nowMinutes < minutesOf(sunset)
+
+    property string _computedFor: ""
+
+    function minutesOf(d) {
+        return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
+    }
+
+    function times(date, lat, lon) {
+        const rad = Math.PI / 180, dayMs = 864e5, J1970 = 2440588, J2000 = 2451545;
+        const d = date.valueOf() / dayMs - 0.5 + J1970 - J2000;
+        const lw = rad * -lon, phi = rad * lat;
+        const n = Math.round(d - 0.0009 - lw / (2 * Math.PI));
+        const ds = 0.0009 + lw / (2 * Math.PI) + n;
+        const M = rad * (357.5291 + 0.98560028 * ds);
+        const C = rad * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M));
+        const L = M + C + rad * 102.9372 + Math.PI;
+        const dec = Math.asin(Math.sin(L) * Math.sin(rad * 23.4397));
+        const transit = J2000 + ds + 0.0053 * Math.sin(M) - 0.0069 * Math.sin(2 * L);
+        const w = Math.acos((Math.sin(rad * -0.833) - Math.sin(phi) * Math.sin(dec)) / (Math.cos(phi) * Math.cos(dec)));
+        const setJ = J2000 + ds + w / (2 * Math.PI) + 0.0053 * Math.sin(M) - 0.0069 * Math.sin(2 * L);
+        const fromJ = j => new Date((j + 0.5 - J1970) * dayMs);
+        // Polar day or night: no crossing of the horizon today.
+        return isNaN(w) ? null : {
+            rise: fromJ(transit - (setJ - transit)),
+            set: fromJ(setJ)
+        };
+    }
+
+    function _update() {
+        if (!Caps.hasLocation)
+            return;
+        const now = clock.date, key = now.toDateString() + Caps.lat + Caps.lon;
+        if (key === _computedFor)
+            return;
+        _computedFor = key;
+        const t = times(now, Caps.lat, Caps.lon), y = times(new Date(now.getTime() - 864e5), Caps.lat, Caps.lon);
+        sunrise = t ? t.rise : new Date(NaN);
+        sunset = t ? t.set : new Date(NaN);
+        dayLength = t ? (t.set - t.rise) / 6e4 : 0;
+        dayDelta = t && y ? dayLength - (y.set - y.rise) / 6e4 : 0;
+    }
+
+    SystemClock {
+        id: clock
+        precision: SystemClock.Minutes
+        onDateChanged: root._update()
+    }
+
+    Connections {
+        target: Caps
+        function onReadyChanged() {
+            root._update();
+        }
+    }
+}

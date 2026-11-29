@@ -6,7 +6,7 @@ import Quickshell.Widgets
 import qs.components
 
 RowLayout {
-    spacing: 8
+    spacing: 10
 
     Repeater {
         model: SystemTray.items
@@ -16,8 +16,8 @@ RowLayout {
 
             required property SystemTrayItem modelData
 
-            implicitWidth: 18
-            implicitHeight: 18
+            implicitWidth: 15
+            implicitHeight: 15
             hoverEnabled: true
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
             cursorShape: Qt.PointingHandCursor
@@ -32,6 +32,7 @@ RowLayout {
 
             IconImage {
                 anchors.fill: parent
+                opacity: item.containsMouse ? 0.9 : 0.45
                 source: item.modelData.icon
             }
 

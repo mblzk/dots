@@ -17,29 +17,61 @@ PanelWindow {
     implicitHeight: Theme.barHeight
     color: "transparent"
 
-    Workspaces {
+    Rectangle {
+        anchors.fill: parent
+        gradient: Gradient {
+            GradientStop {
+                position: 0
+                color: Theme.barBg
+            }
+            GradientStop {
+                position: 1
+                color: Qt.rgba(5 / 255, 9 / 255, 19 / 255, 0.9)
+            }
+        }
+    }
+
+    Horizon {
         anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+    }
+
+    Workspaces {
+        screen: bar.screen
+        anchors.left: parent.left
+        anchors.leftMargin: 4
         anchors.verticalCenter: parent.verticalCenter
     }
 
     Clock {
         id: clock
         anchors.centerIn: parent
+        open: Popups.isOpen("calendar", bar.screen.name)
         onClicked: Popups.toggle("calendar", bar.screen.name)
     }
 
     Row {
         anchors.right: parent.right
+        anchors.rightMargin: 6
         anchors.verticalCenter: parent.verticalCenter
-        spacing: Theme.spacing
+        spacing: 8
 
         Tray {
             anchors.verticalCenter: parent.verticalCenter
         }
 
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            width: 1
+            height: 12
+            color: Theme.g12
+        }
+
         StatusItems {
             id: status
-            onToggleCpu: Popups.toggle("cpu", bar.screen.name)
+            screenName: bar.screen.name
+            onToggle: name => Popups.toggle(name, bar.screen.name)
         }
     }
 
