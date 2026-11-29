@@ -51,7 +51,8 @@ ShellRoot {
                     temp: Cpu.temp,
                     avgMhz: Cpu.avgMhz,
                     cores: Cpu.coreUsage.length,
-                    history: Cpu.history.length
+                    history: Cpu.history.values.length,
+                    longHistory: Cpu.longHistory.values.length
                 },
                 memory: {
                     used: Memory.used,
@@ -73,6 +74,25 @@ ShellRoot {
                     discharging: Battery.discharging,
                     watts: Battery.watts,
                     secondsLeft: Battery.secondsLeft
+                },
+                caps: {
+                    ready: Caps.ready,
+                    cpuModel: Caps.cpuModel,
+                    threads: Caps.threads,
+                    batteries: Caps.batteries,
+                    interfaces: Caps.interfaces,
+                    radios: Caps.radios,
+                    tempPath: Caps.tempPath,
+                    pkgManager: Caps.pkgManager,
+                    zone: Caps.zone,
+                    lat: Caps.lat,
+                    lon: Caps.lon
+                },
+                sampler: {
+                    interval: Sampler.interval
+                },
+                net2: {
+                    upHistory: Net.upHistory.values.length
                 },
                 dunst: {
                     paused: Dunst.paused,

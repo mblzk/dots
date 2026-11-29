@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Networking
+import qs.components
 
 Singleton {
     id: root
@@ -13,6 +14,12 @@ Singleton {
     // Bytes per second.
     property real up: 0
     property real down: 0
+    readonly property Series upHistory: Series {
+        length: Sampler.shortLength
+    }
+    readonly property Series downHistory: Series {
+        length: Sampler.shortLength
+    }
 
     readonly property var wifi: {
         for (const dev of Networking.devices.values) {
@@ -73,6 +80,8 @@ Singleton {
             up = 0;
         }
         _prev = cur;
+        upHistory.push(up);
+        downHistory.push(down);
     }
 
     FileView {
@@ -87,11 +96,9 @@ Singleton {
         onLoaded: root._parseDev(text())
     }
 
-    Timer {
-        interval: 1000
-        running: true
-        repeat: true
-        onTriggered: {
+    Connections {
+        target: Sampler
+        function onTick() {
             route.reload();
             dev.reload();
         }

@@ -41,7 +41,7 @@ BarPopup {
         property alias caption: c.text
 
         Layout.fillWidth: true
-        Layout.preferredWidth: 550 / 3
+        Layout.preferredWidth: 1
         spacing: 2
 
         Label {
@@ -94,7 +94,7 @@ BarPopup {
     }
 
     ColumnLayout {
-        width: 550
+        width: parent.width
         spacing: 10
 
         RowLayout {
@@ -207,50 +207,24 @@ BarPopup {
         Divider {}
 
         SectionTitle {
-            text: `CPU History (${Cpu.historyLength}s)`
+            text: "Usage"
         }
-        Rectangle {
+        Chart {
             Layout.fillWidth: true
-            implicitHeight: 130
-            radius: 6
-            color: Theme.alpha(Theme.lblack, 0.5)
-
-            Canvas {
-                id: graph
-                anchors.fill: parent
-                anchors.margins: 4
-
-                Connections {
-                    target: Cpu
-                    function onHistoryChanged() {
-                        if (root.visible)
-                            graph.requestPaint();
-                    }
-                }
-
-                onPaint: {
-                    const ctx = getContext("2d");
-                    ctx.reset();
-                    const h = Cpu.history;
-                    if (h.length < 2)
-                        return;
-                    const step = width / (Cpu.historyLength - 1);
-                    const x0 = width - (h.length - 1) * step;
-                    const y = v => height - height * v / 100;
-                    ctx.beginPath();
-                    ctx.moveTo(x0, y(h[0]));
-                    for (let i = 1; i < h.length; i++)
-                        ctx.lineTo(x0 + i * step, y(h[i]));
-                    ctx.strokeStyle = Theme.orange;
-                    ctx.lineWidth = 1.5;
-                    ctx.stroke();
-                    ctx.lineTo(width, height);
-                    ctx.lineTo(x0, height);
-                    ctx.closePath();
-                    ctx.fillStyle = Theme.alpha(Theme.orange, 0.15);
-                    ctx.fill();
-                }
-            }
+            Layout.topMargin: 4
+            implicitHeight: 54
+            grid: true
+            capacity: Sampler.shortLength
+            floor: 25
+            axisFmt: v => v + "%"
+            times: Cpu.history.times
+            series: [{
+                    values: Cpu.history.values,
+                    color: Theme.orange,
+                    fill: Theme.alpha(Theme.orange, 0.16),
+                    name: "cpu",
+                    fmt: v => v.toFixed(1) + "%"
+                }]
         }
     }
 }

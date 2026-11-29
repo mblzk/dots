@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.components
 
 Singleton {
     id: root
@@ -12,11 +13,14 @@ Singleton {
     property var coreMhz: []
     readonly property real avgMhz: coreMhz.length ? coreMhz.reduce((a, b) => a + b, 0) / coreMhz.length : 0
     property real temp: -1
-    property var history: []
-    readonly property int historyLength: 90
+    readonly property Series history: Series {
+        length: Sampler.shortLength
+    }
+    readonly property Series longHistory: Series {
+        length: Sampler.longLength
+    }
 
     property var _prev: []
-    property string _tempPath: ""
 
     function _parseStat(txt) {
         const cur = txt.split("\n").filter(l => l.startsWith("cpu")).map(l => {
@@ -34,7 +38,8 @@ Singleton {
             });
             usage = pct[0];
             coreUsage = pct.slice(1);
-            history = history.concat([usage]).slice(-historyLength);
+            history.push(usage);
+            longHistory.accumulate(usage);
         }
         _prev = cur;
     }
@@ -57,28 +62,20 @@ Singleton {
 
     FileView {
         id: tempFile
-        path: root._tempPath
+        path: Caps.tempPath
         onLoaded: root.temp = parseInt(text()) / 1000
     }
 
-    // hwmon indices are not stable across boots; resolve the CPU sensor by driver name.
-    Process {
-        running: true
-        command: ["sh", "-c", "for h in /sys/class/hwmon/hwmon*; do case $(cat $h/name) in coretemp|k10temp|zenpower) echo $h/temp1_input; exit;; esac; done"]
-        stdout: StdioCollector {
-            onStreamFinished: root._tempPath = text.trim()
-        }
-    }
-
-    Timer {
-        interval: 1000
-        running: true
-        repeat: true
-        onTriggered: {
+    Connections {
+        target: Sampler
+        function onTick() {
             stat.reload();
             cpuinfo.reload();
-            if (root._tempPath !== "")
+            if (Caps.tempPath !== "")
                 tempFile.reload();
+        }
+        function onLongTick() {
+            root.longHistory.pushAverage();
         }
     }
 }

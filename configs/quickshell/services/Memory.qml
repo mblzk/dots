@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.components
 
 Singleton {
     id: root
@@ -10,10 +11,16 @@ Singleton {
     // All values in bytes.
     property real total: 0
     property real used: 0
+    property real cached: 0
+    property real shared: 0
     property real swapTotal: 0
     property real swapUsed: 0
+    readonly property real available: total - used
     readonly property real usedPercent: total > 0 ? 100 * used / total : 0
     readonly property real swapPercent: swapTotal > 0 ? 100 * swapUsed / swapTotal : 0
+    readonly property Series history: Series {
+        length: Sampler.longLength
+    }
 
     function _parse(txt) {
         const kb = {};
@@ -24,8 +31,11 @@ Singleton {
         }
         total = kb.MemTotal;
         used = kb.MemTotal - kb.MemAvailable;
+        cached = (kb.Cached ?? 0) + (kb.SReclaimable ?? 0) - (kb.Shmem ?? 0);
+        shared = kb.Shmem ?? 0;
         swapTotal = kb.SwapTotal;
         swapUsed = kb.SwapTotal - kb.SwapFree;
+        history.accumulate(used);
     }
 
     FileView {
@@ -34,10 +44,13 @@ Singleton {
         onLoaded: root._parse(text())
     }
 
-    Timer {
-        interval: 2000
-        running: true
-        repeat: true
-        onTriggered: meminfo.reload()
+    Connections {
+        target: Sampler
+        function onTick() {
+            meminfo.reload();
+        }
+        function onLongTick() {
+            root.history.pushAverage();
+        }
     }
 }

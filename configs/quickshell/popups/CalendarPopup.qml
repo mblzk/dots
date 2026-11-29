@@ -8,6 +8,8 @@ BarPopup {
     id: root
 
     property date shown: new Date()
+    align: "center"
+    panelWidth: 340
 
     function shift(months) {
         shown = new Date(shown.getFullYear(), shown.getMonth() + months, 1);
@@ -17,6 +19,7 @@ BarPopup {
         shown = new Date()
 
     ColumnLayout {
+        width: parent.width
         spacing: 8
 
         WheelHandler {
