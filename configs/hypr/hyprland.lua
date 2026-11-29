@@ -34,9 +34,8 @@ hl.on("hyprland.start", function()
     -- Lock before suspend. No idle timeouts: no autolock, no autosuspend.
     hl.exec_cmd([[swayidle -w before-sleep 'swaylock -C ~/.config/swaylock/swaylock.conf']])
 
-    -- Give the eww daemon a moment before opening its windows.
-    hl.exec_cmd("eww daemon")
-    hl.exec_cmd("sleep 0.5; eww open statusbar; eww open cpu_detail; eww open shutdown")
+    -- Status bar, popups and power widget (~/.config/quickshell/shell.qml).
+    hl.exec_cmd("qs")
 end)
 
 ------------------------------
