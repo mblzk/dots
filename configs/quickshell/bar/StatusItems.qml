@@ -9,13 +9,15 @@ RowLayout {
 
     readonly property alias cpuItem: cpuButton
 
+    signal toggleCpu
+
     spacing: Theme.spacing
 
     BarItem {
         id: cpuButton
         minWidth: 95
         clickable: true
-        onClicked: Popups.toggle("cpu")
+        onClicked: root.toggleCpu()
 
         Label {
             icon: true

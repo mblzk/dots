@@ -7,7 +7,7 @@ import qs.components
 Item {
     id: root
 
-    function focus(target) {
+    function goTo(target) {
         // Lua-mode Hyprland rejects the legacy "workspace N" dispatcher syntax.
         Hyprland.dispatch(Hyprland.usingLua ? `hl.dsp.focus({ workspace = ${JSON.stringify(target)} })` : `workspace ${target}`);
     }
@@ -17,7 +17,10 @@ Item {
 
     MouseArea {
         anchors.fill: parent
-        onWheel: w => root.focus(w.angleDelta.y > 0 ? "e-1" : "e+1")
+        onWheel: w => {
+            if (w.angleDelta.y !== 0)
+                root.goTo(w.angleDelta.y > 0 ? "e-1" : "e+1");
+        }
     }
 
     RowLayout {
@@ -25,7 +28,7 @@ Item {
         anchors.fill: parent
         anchors.leftMargin: 4
         anchors.rightMargin: 4
-        spacing: 4
+        spacing: 1
 
         Repeater {
             model: 10
@@ -43,7 +46,7 @@ Item {
                 Layout.fillHeight: true
                 Layout.topMargin: 2
                 Layout.bottomMargin: 2
-                implicitWidth: Math.max(label.implicitWidth, 10) + 12
+                implicitWidth: Math.max(label.implicitWidth, 10) + 8
                 radius: Theme.radius
                 color: !hover.containsMouse ? "transparent" : Theme.alpha(active ? Theme.orange : Theme.gray, active ? 0.08 : 0.05)
 
@@ -79,8 +82,11 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root.focus(button.wsId)
-                    onWheel: w => root.focus(w.angleDelta.y > 0 ? "e-1" : "e+1")
+                    onClicked: root.goTo(button.wsId)
+                    onWheel: w => {
+                        if (w.angleDelta.y !== 0)
+                            root.goTo(w.angleDelta.y > 0 ? "e-1" : "e+1");
+                    }
                 }
             }
         }

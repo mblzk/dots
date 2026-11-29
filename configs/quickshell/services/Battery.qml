@@ -46,4 +46,12 @@ Singleton {
 
     onPercentChanged: _check()
     onDischargingChanged: _check()
+    onAvailableChanged: _check()
+
+    Connections {
+        target: root.dev
+        function onReadyChanged() {
+            root._check();
+        }
+    }
 }

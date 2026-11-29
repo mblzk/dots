@@ -10,6 +10,15 @@ PanelWindow {
     id: root
 
     property bool armed: false
+    // The options grid replaces the icon in place, so the second click of a double-click
+    // would otherwise land on whatever action sits under the pointer.
+    property bool settled: false
+
+    onArmedChanged: {
+        settled = false;
+        if (armed)
+            settle.restart();
+    }
 
     function run(action) {
         armed = false;
@@ -43,6 +52,12 @@ PanelWindow {
         interval: 5000
         running: root.armed && !options.containsMouse
         onTriggered: root.armed = false
+    }
+
+    Timer {
+        id: settle
+        interval: 400
+        onTriggered: root.settled = true
     }
 
     Rectangle {
@@ -119,7 +134,14 @@ PanelWindow {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: opt.modelData.action === "cancel" ? root.armed = false : root.run(opt.modelData.action)
+                        onClicked: {
+                            if (!root.settled)
+                                return;
+                            if (opt.modelData.action === "cancel")
+                                root.armed = false;
+                            else
+                                root.run(opt.modelData.action);
+                        }
                     }
 
                     Tooltip {

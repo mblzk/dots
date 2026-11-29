@@ -2,6 +2,7 @@
 
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import qs
 import qs.bar
@@ -14,8 +15,12 @@ ShellRoot {
         Bar {}
     }
 
-    PowerWidget {
-        screen: Quickshell.screens[0]
+    LazyLoader {
+        active: Quickshell.screens.length > 0
+
+        PowerWidget {
+            screen: Quickshell.screens[0]
+        }
     }
 
     Binding {
@@ -27,12 +32,16 @@ ShellRoot {
     IpcHandler {
         target: "bar"
 
+        function focusedScreen(): string {
+            return Hyprland.focusedMonitor?.name ?? Quickshell.screens[0]?.name ?? "";
+        }
+
         function toggleCpu(): void {
-            Popups.toggle("cpu");
+            Popups.toggle("cpu", focusedScreen());
         }
 
         function toggleCalendar(): void {
-            Popups.toggle("calendar");
+            Popups.toggle("calendar", focusedScreen());
         }
 
         function state(): string {

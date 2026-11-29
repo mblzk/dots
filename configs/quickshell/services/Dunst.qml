@@ -10,8 +10,13 @@ Singleton {
     property bool paused: false
     property int waiting: 0
 
+    property int _pendingToggles: 0
+
     function toggle() {
-        toggleProc.running = true;
+        if (toggleProc.running)
+            _pendingToggles++;
+        else
+            toggleProc.running = true;
     }
 
     Process {
@@ -29,7 +34,14 @@ Singleton {
     Process {
         id: toggleProc
         command: ["dunstctl", "set-paused", "toggle"]
-        onExited: query.running = true
+        onExited: {
+            if (root._pendingToggles > 0) {
+                root._pendingToggles--;
+                running = true;
+            } else {
+                query.running = true;
+            }
+        }
     }
 
     Timer {

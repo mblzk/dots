@@ -78,7 +78,7 @@ BarPopup {
             Layout.fillWidth: true
             month: root.shown.getMonth()
             year: root.shown.getFullYear()
-            locale: Qt.locale()
+            locale: Qt.locale("en_GB")
 
             delegate: Rectangle {
                 required property var model

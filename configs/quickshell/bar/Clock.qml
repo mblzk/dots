@@ -1,12 +1,10 @@
 import QtQuick
 import Quickshell
-import qs
 import qs.components
 
 BarItem {
     minWidth: 220
     clickable: true
-    onClicked: Popups.toggle("calendar")
 
     SystemClock {
         id: clock

@@ -1,9 +1,12 @@
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Wayland
 import qs
 
-PopupWindow {
+// A layer-shell window rather than a PopupWindow: HyprlandFocusGrab does not whitelist
+// xdg_popup surfaces, so a grabbed PopupWindow never receives pointer input.
+PanelWindow {
     id: root
 
     required property Item target
@@ -15,9 +18,23 @@ PopupWindow {
 
     signal dismissed
 
-    anchor.item: target
-    anchor.edges: Edges.Bottom
-    anchor.gravity: Edges.Bottom
+    function centeredX() {
+        const x = target.mapToItem(null, 0, 0).x + target.width / 2 - implicitWidth / 2;
+        return Math.round(Math.max(0, Math.min(x, screen.width - implicitWidth)));
+    }
+
+    WlrLayershell.layer: WlrLayer.Top
+    WlrLayershell.namespace: "quickshell-popup"
+    exclusionMode: ExclusionMode.Ignore
+    anchors {
+        top: true
+        left: true
+    }
+    margins {
+        top: Theme.barHeight
+        // Re-evaluated on open; mapToItem is not reactive.
+        left: open ? centeredX() : 0
+    }
     visible: open
     implicitWidth: box.implicitWidth + 2 * padding
     implicitHeight: box.implicitHeight + 2 * padding

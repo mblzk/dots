@@ -35,8 +35,12 @@ Singleton {
         });
     }
 
-    onActiveChanged: if (active && !proc.running)
-        proc.running = true
+    onActiveChanged: {
+        if (!active)
+            list = [];
+        else if (!proc.running)
+            proc.running = true;
+    }
 
     Process {
         id: proc
@@ -45,7 +49,8 @@ Singleton {
                 LC_ALL: "C"
             })
         stdout: StdioCollector {
-            onStreamFinished: root._parse(text)
+            onStreamFinished: if (root.active)
+                root._parse(text)
         }
         onExited: if (root.active)
             again.start()
