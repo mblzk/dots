@@ -43,6 +43,7 @@ RowLayout {
             floor: 25
             lineWidth: 1
             popupReadout: true
+            cursorShape: Qt.PointingHandCursor
             times: Cpu.history.times.slice(-40)
             series: [{
                     values: Cpu.history.values.slice(-40),

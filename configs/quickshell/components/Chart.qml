@@ -25,6 +25,7 @@ Item {
     property var timeFmt: t => Qt.formatTime(new Date(t), "hh:mm:ss")
     // Readout in its own popup window, for charts sitting in the bar.
     property bool popupReadout: false
+    property int cursorShape: Qt.CrossCursor
 
     readonly property var maxes: {
         const top = vals => Math.max(floor, ...vals.filter(v => isFinite(v)));
@@ -215,5 +216,6 @@ Item {
         anchors.fill: parent
         hoverEnabled: true
         acceptedButtons: Qt.NoButton
+        cursorShape: root.cursorShape
     }
 }

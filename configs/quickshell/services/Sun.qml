@@ -13,9 +13,19 @@ Singleton {
     // Minutes of daylight today, and the change since yesterday.
     property real dayLength: 0
     property real dayDelta: 0
+    // "day" or "night" when the sun doesn't cross the horizon today (polar latitudes).
+    property string polar: ""
     readonly property bool valid: !isNaN(sunrise.getTime()) && !isNaN(sunset.getTime())
     readonly property real nowMinutes: clock.hours * 60 + clock.minutes
-    readonly property bool isDay: valid && nowMinutes > minutesOf(sunrise) && nowMinutes < minutesOf(sunset)
+    readonly property bool isDay: {
+        if (polar !== "")
+            return polar === "day";
+        if (!valid)
+            return true;
+        const r = minutesOf(sunrise), s = minutesOf(sunset);
+        // Near the solstice at high latitudes the sunset falls after local midnight.
+        return s > r ? nowMinutes > r && nowMinutes < s : nowMinutes > r || nowMinutes < s;
+    }
 
     property string _computedFor: ""
 
@@ -37,8 +47,11 @@ Singleton {
         const w = Math.acos((Math.sin(rad * -0.833) - Math.sin(phi) * Math.sin(dec)) / (Math.cos(phi) * Math.cos(dec)));
         const setJ = J2000 + ds + w / (2 * Math.PI) + 0.0053 * Math.sin(M) - 0.0069 * Math.sin(2 * L);
         const fromJ = j => new Date((j + 0.5 - J1970) * dayMs);
-        // Polar day or night: no crossing of the horizon today.
-        return isNaN(w) ? null : {
+        if (isNaN(w))
+            return {
+                polar: Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) > Math.sin(rad * -0.833) ? "day" : "night"
+            };
+        return {
             rise: fromJ(transit - (setJ - transit)),
             set: fromJ(setJ)
         };
@@ -51,11 +64,15 @@ Singleton {
         if (key === _computedFor)
             return;
         _computedFor = key;
-        const t = times(now, Caps.lat, Caps.lon), y = times(new Date(now.getTime() - 864e5), Caps.lat, Caps.lon);
-        sunrise = t ? t.rise : new Date(NaN);
-        sunset = t ? t.set : new Date(NaN);
-        dayLength = t ? (t.set - t.rise) / 6e4 : 0;
-        dayDelta = t && y ? dayLength - (y.set - y.rise) / 6e4 : 0;
+        // Local noon: suncalc rounds to the nearest solar day, so midnight can land on yesterday.
+        const noon = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
+        const t = times(noon, Caps.lat, Caps.lon), y = times(new Date(noon.getTime() - 864e5), Caps.lat, Caps.lon);
+        polar = t.polar ?? "";
+        sunrise = t.rise ?? new Date(NaN);
+        sunset = t.set ?? new Date(NaN);
+        const len = d => d.polar ? (d.polar === "day" ? 1440 : 0) : (d.set - d.rise) / 6e4;
+        dayLength = len(t);
+        dayDelta = dayLength - len(y);
     }
 
     SystemClock {

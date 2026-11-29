@@ -23,8 +23,11 @@ Item {
     readonly property var counts: Array.from({
         length: 10
     }, (_, i) => workspaces[i + 1]?.toplevels.values.length ?? 0)
+    readonly property bool activeShown: activeId >= 1 && activeId <= 10
     property int hoveredId: 0
     property int _prevId: 0
+    // IPC fills in the monitor's workspace shortly after start; no trail for that first change.
+    property bool _settled: false
 
     function goTo(target) {
         // Lua-mode Hyprland rejects the legacy "workspace N" dispatcher syntax.
@@ -52,7 +55,7 @@ Item {
     }
 
     onActiveIdChanged: {
-        if (_prevId > 0 && _prevId !== activeId) {
+        if (_settled && _prevId >= 1 && _prevId <= 10 && activeShown && _prevId !== activeId) {
             const dx = starX(activeId) - starX(_prevId), dy = starY(activeId) - starY(_prevId);
             trail.createObject(root, {
                 x: starX(_prevId),
@@ -66,6 +69,12 @@ Item {
     }
     onCountsChanged: lines.requestPaint()
     Component.onCompleted: _prevId = activeId
+
+    Timer {
+        running: true
+        interval: 1500
+        onTriggered: root._settled = true
+    }
 
     implicitWidth: 256
     implicitHeight: Theme.barHeight
@@ -127,8 +136,9 @@ Item {
     }
 
     Rectangle {
-        x: root.starX(root.activeId) - 3
-        y: root.starY(root.activeId) - 3
+        visible: root.activeShown
+        x: root.starX(root.activeShown ? root.activeId : 1) - 3
+        y: root.starY(root.activeShown ? root.activeId : 1) - 3
         width: 6
         height: 6
         radius: 3
