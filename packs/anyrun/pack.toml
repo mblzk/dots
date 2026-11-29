@@ -1,0 +1,10 @@
+schema = 1
+name = "anyrun"
+description = "anyrun application launcher configuration"
+
+[packages]
+aur = ["anyrun-git"]
+
+[[link]]
+src = "configs/anyrun"
+dst = "~/.config/anyrun"

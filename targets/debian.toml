@@ -1,0 +1,5 @@
+id = "debian"
+description = "Debian / Ubuntu (abstract base: apt). Needs python3 >= 3.11: Debian 12+, Ubuntu 24.04+"
+abstract = true
+managers = ["apt"]
+default_collection = "minimal"

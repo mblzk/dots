@@ -1,0 +1,23 @@
+schema = 1
+name = "hyprland"
+description = "Hyprland compositor configuration plus the programs it starts and binds"
+notes = ["light (brightness keys) is an AUR package: run ./dots apply --aur"]
+
+[packages]
+pacman = [
+    "hyprland",
+    "hyprpaper",
+    "swayidle",
+    "slurp",
+    "grim",
+    "wl-clipboard",
+    "libnotify",
+    "alsa-utils",
+    "easyeffects",
+    "network-manager-applet",
+]
+aur = ["light"]
+
+[[link]]
+src = "configs/hypr"
+dst = "~/.config/hypr"

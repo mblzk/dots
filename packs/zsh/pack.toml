@@ -1,0 +1,8 @@
+schema = 1
+name = "zsh"
+description = "zsh shell (install only, no config in this repo)"
+notes = ["To make zsh your login shell run: chsh -s /usr/bin/zsh"]
+
+[packages]
+pacman = ["zsh"]
+apt = ["zsh"]
