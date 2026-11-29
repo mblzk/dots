@@ -1,7 +1,7 @@
 {
 	"collections": {
 		"minimal": ["nvim", "kitty", "ranger"],
-		"archgraphical": ["nvim", "kitty", "zsh", "ranger", "hyprland", "anyrun", "dunst", "eww", "swaylock"],
+		"archgraphical": ["nvim", "kitty", "zsh", "ranger", "hyprland", "anyrun", "dunst", "quickshell", "swaylock"],
 		"deps": ["swayidle", "slurp"]
 	},
 	"packages": {
@@ -42,6 +42,11 @@
 			"confSrcPath": "configs/eww",
 			"confTgtPath": "$HOME/.config/eww",
 			"postMsg": "Remember to build and install eww yourself: https://elkowar.github.io/eww/"
+		},
+		"quickshell": {
+			"confSrcPath": "configs/quickshell",
+			"confTgtPath": "$HOME/.config/quickshell",
+			"pkgMgrName": "quickshell"
 		},
 		"swaylock": {
 			"confSrcPath": "configs/swaylock",
