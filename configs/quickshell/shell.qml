@@ -3,6 +3,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs
 import qs.bar
 import qs.services
 
@@ -13,8 +14,26 @@ ShellRoot {
         Bar {}
     }
 
+    PowerWidget {
+        screen: Quickshell.screens[0]
+    }
+
+    Binding {
+        target: Processes
+        property: "active"
+        value: Popups.open === "cpu"
+    }
+
     IpcHandler {
         target: "bar"
+
+        function toggleCpu(): void {
+            Popups.toggle("cpu");
+        }
+
+        function toggleCalendar(): void {
+            Popups.toggle("calendar");
+        }
 
         function state(): string {
             return JSON.stringify({

@@ -7,14 +7,15 @@ import qs.services
 RowLayout {
     id: root
 
-    signal toggleCpu
+    readonly property alias cpuItem: cpuButton
 
     spacing: Theme.spacing
 
     BarItem {
+        id: cpuButton
         minWidth: 95
         clickable: true
-        onClicked: root.toggleCpu()
+        onClicked: Popups.toggle("cpu")
 
         Label {
             icon: true

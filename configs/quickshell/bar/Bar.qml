@@ -1,11 +1,14 @@
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import qs
+import qs.popups
 
 PanelWindow {
     id: bar
 
     required property ShellScreen modelData
+    readonly property bool focused: Hyprland.focusedMonitor?.name === screen.name
 
     screen: modelData
     anchors {
@@ -38,5 +41,19 @@ PanelWindow {
         StatusItems {
             id: status
         }
+    }
+
+    CalendarPopup {
+        target: clock
+        keepOpenFor: [bar]
+        open: Popups.open === "calendar" && bar.focused
+        onDismissed: Popups.open = ""
+    }
+
+    CpuPopup {
+        target: status.cpuItem
+        keepOpenFor: [bar]
+        open: Popups.open === "cpu" && bar.focused
+        onDismissed: Popups.open = ""
     }
 }
