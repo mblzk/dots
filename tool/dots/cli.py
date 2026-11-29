@@ -15,7 +15,7 @@ from .plan import Plan, build_plan, build_uninstall, origin_for, record_of, rend
 from .probes import Prober
 from .state import State, locked
 from .target import Resolved, Selection, detect, get_target, resolve_selection, select
-from .userexec import record_adoptions, run_aur_phase, run_user_phase
+from .userexec import list_backups, record_adoptions, run_aur_phase, run_user_phase
 from .validate import expand_collection, load_repo
 
 TOOL_ROOT = Path(__file__).resolve().parents[2]
@@ -114,16 +114,12 @@ def cmd_list(repo: Repo, ctx: Ctx, args: argparse.Namespace) -> int:
             parent = f" <- {t.inherits}" if t.inherits else ""
             print(f"{t.id}{flag}{parent}: {t.description}")
     elif args.what == "installed":
-        from .state import State
-
         st = State.load(ctx.state_dir)
         if not st.packs:
             print("nothing installed (no state)")
         for name in st.packs:
             print(f"{name}: {len(st.packs[name]['items'])} item(s)")
     elif args.what == "backups":
-        from .userexec import list_backups
-
         rows = list_backups(ctx)
         if not rows:
             print("no backups")
@@ -247,6 +243,9 @@ def skip_actions(plan: Plan, args: argparse.Namespace) -> None:
             a.op, a.note = "?", "skipped: " + ("--user-only" if args.user_only else f"{plan.target.id} is not privileged")
         elif a.phase == "aur" and (not args.aur or args.user_only):
             a.op, a.note = "?", "skipped: needs --aur"
+        else:
+            continue
+        a.data = {**a.data, "skipped": True}
 
 
 def confirm(args: argparse.Namespace, question: str) -> None:

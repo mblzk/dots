@@ -1,5 +1,4 @@
 import unittest
-from pathlib import Path
 
 from dots.model import Ctx, DotsError
 from dots.probes import Prober, os_ids

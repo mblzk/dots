@@ -12,6 +12,7 @@ from typing import Callable
 
 from .model import Ctx, DotsError
 from .observe import sha256_file
+from .pkgmgr import PackageDb, install_argv
 from .plan import Action, Plan, origin_for, record_of
 from .state import State, now_iso, write_json_atomic
 
@@ -117,7 +118,7 @@ def record_adoptions(plan: Plan, state: State) -> None:
     for a in plan.actions:
         if a.adopt:
             state.record(a.pack, a.id, record_of(a, origin_for(a, state)))
-        elif a.op == "?" and a.data.get("forget") and a.phase != "root":
+        elif a.op == "?" and a.data.get("forget") and not a.data.get("skipped"):
             state.forget(a.pack, a.id)
 
 
@@ -187,8 +188,6 @@ def undo_user_action(a: Action, ctx: Ctx, backups: Backups, say: Say) -> None:
 
 
 def run_aur_phase(plan: Plan, state: State, say: Say) -> list[str]:
-    from .pkgmgr import PackageDb, install_argv
-
     acts = [a for a in plan.phase("aur") if a.op == "+"]
     if not acts:
         return []

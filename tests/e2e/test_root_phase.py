@@ -173,6 +173,9 @@ class TestProbeGating(RootCase):
         out = self.sb.run("plan", "qsfull").out
         self.assertIn(f"- file {SERVICE}", out)
         self.assertIn("- disable qs-charge-limit.service (system)", out)
+        self.apply("qsfull", "--user-only")
+        self.assertTrue(os.path.lexists(wants), "--user-only leaves root items alone")
+        self.assertIn(f"file:{SERVICE}", self.state()["packs"]["qsfull"]["items"], "and keeps them in state")
         self.apply("qsfull")
         self.assertFalse(os.path.lexists(wants))
         self.assertFalse((self.sb.root / SERVICE.lstrip("/")).exists())
