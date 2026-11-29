@@ -1,0 +1,8 @@
+[collections.base]
+description = "alpha and beta"
+packs = ["alpha", "beta"]
+
+[collections.all]
+description = "everything"
+include = ["base"]
+packs = ["qsfull", "gamma", "zonly"]

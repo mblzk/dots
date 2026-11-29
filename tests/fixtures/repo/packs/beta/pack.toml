@@ -1,0 +1,14 @@
+schema = 1
+name = "beta"
+description = "File link, requires alpha, has an AUR package"
+requires = ["alpha"]
+notes = "beta note"
+
+[packages]
+pacman = ["beta-pkg"]
+aur = ["beta-aur"]
+apt = []
+
+[[link]]
+src = "configs/beta/beta.conf"
+dst = "~/.beta.conf"

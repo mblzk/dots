@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Entry point: makes sure python3 >= 3.11 exists, then runs tool/main.py.
+set -euo pipefail
+
+if [[ $(id -u) -eq 0 ]]; then
+    echo "dots: do not run as root; it asks for privileges when needed" >&2
+    exit 1
+fi
+
+here=$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")" && pwd)
+
+priv=""
+for cand in sudo run0 doas; do
+    if command -v "$cand" >/dev/null 2>&1; then priv=$cand; break; fi
+done
+export DOTS_PRIV="${DOTS_PRIV:-$priv}"
+
+python_ok() {
+    command -v python3 >/dev/null 2>&1 &&
+        python3 -I -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)'
+}
+
+if ! python_ok; then
+    # Read os-release with grep; never source it.
+    os_id=$(grep -E '^ID=' /etc/os-release 2>/dev/null | head -n1 | cut -d= -f2 | tr -d '"' || true)
+    case "$os_id" in
+        arch) cmd=(pacman -S --needed python) ;;
+        debian | ubuntu) cmd=(apt-get install python3) ;;
+        *) echo "dots: needs python3 >= 3.11; install it with your package manager" >&2; exit 1 ;;
+    esac
+    if [[ -z $DOTS_PRIV ]]; then
+        echo "dots: needs python3 >= 3.11; run as root: ${cmd[*]}" >&2
+        exit 1
+    fi
+    echo "dots needs python3 >= 3.11. Install it with: $DOTS_PRIV ${cmd[*]}"
+    read -r -p "Run that now? [y/N] " answer
+    [[ $answer == [yY]* ]] || exit 1
+    "$DOTS_PRIV" -- "${cmd[@]}"
+    python_ok || { echo "dots: python3 is still too old or missing" >&2; exit 1; }
+fi
+
+exec python3 -I -B "$here/tool/main.py" "$@"
