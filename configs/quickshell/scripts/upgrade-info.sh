@@ -18,18 +18,20 @@ pacman)
 apt)
     block=$(awk '/^Start-Date:/ { b = "" } { b = b $0 "\n" } END { printf "%s", b }' "$log" 2>/dev/null)
     ts=$(printf '%s' "$block" | sed -n 's/^Start-Date: *//p' | head -n 1)
-    up=$(printf '%s' "$block" | sed -n 's/^Upgrade: //p' | grep -o '), ' | wc -l)
-    in=$(printf '%s' "$block" | sed -n 's/^Install: //p' | grep -o '), ' | wc -l)
-    [ -n "$ts" ] && echo "when|$(date -d "$ts" +%s 2>/dev/null)|$((up + 1))|$in"
+    # Each package entry is "name:arch (version...)", so opening parentheses count them.
+    up=$(printf '%s' "$block" | sed -n 's/^Upgrade: //p' | grep -o '(' | wc -l)
+    in=$(printf '%s' "$block" | sed -n 's/^Install: //p' | grep -o '(' | wc -l)
+    [ -n "$ts" ] && echo "when|$(date -d "$ts" +%s 2>/dev/null)|$up|$in"
     ;;
 esac
 
-for p in /proc/[0-9]*; do
-    # Only real libraries: /etc/ld.so.cache is rewritten by every install and would match everything.
-    if grep -qs -E ' /(usr/)?lib(64)?/[^ ]+\.so[^ ]* \(deleted\)$' "$p/maps" 2>/dev/null || readlink "$p/exe" 2>/dev/null | grep -q ' (deleted)$'; then
-        cat "$p/comm" 2>/dev/null
-    fi
-done | sort | uniq -c | while read -r count comm; do echo "restart|$comm|$count"; done
+# One grep over every maps file and one ls over every exe link, instead of a fork per process.
+# Only real libraries count: /etc/ld.so.cache is rewritten by every install and would match all.
+{
+    grep -lsE ' /(usr/)?lib(64)?/[^ ]+\.so[^ ]* \(deleted\)$' /proc/[0-9]*/maps 2>/dev/null | cut -d/ -f3
+    ls -l /proc/[0-9]*/exe 2>/dev/null | sed -n 's|.* /proc/\([0-9]*\)/exe -> .* (deleted)$|\1|p'
+} | sort -u | while read -r pid; do cat "/proc/$pid/comm" 2>/dev/null; done \
+    | sort | uniq -c | while read -r count comm; do echo "restart|$comm|$count"; done
 
 release=$(uname -r)
 pending=0

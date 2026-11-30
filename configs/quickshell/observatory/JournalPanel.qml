@@ -52,7 +52,7 @@ SoftPanel {
             text: tile.label
             font.pixelSize: Theme.labelSize
             font.letterSpacing: 1.8
-            color: root.view === tile.name ? Theme.orange : tileMouse.containsMouse ? Theme.gray : Theme.g45
+            color: root.view === tile.name ? Theme.orange : tileHover.hovered ? Theme.gray : Theme.g45
         }
         Label {
             text: tile.value
@@ -65,16 +65,11 @@ SoftPanel {
             color: root.view === tile.name ? Theme.orange : "transparent"
         }
 
-        MouseArea {
-            id: tileMouse
-            Layout.fillWidth: true
-            Layout.preferredHeight: 0
-            hoverEnabled: true
-        }
         TapHandler {
             onTapped: root.pick(tile.name)
         }
         HoverHandler {
+            id: tileHover
             cursorShape: Qt.PointingHandCursor
         }
     }

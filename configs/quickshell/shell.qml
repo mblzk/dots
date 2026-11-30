@@ -53,7 +53,7 @@ ShellRoot {
     Binding {
         target: BatteryHistory
         property: "active"
-        value: Popups.open === "pwr" || root.observatoryShown
+        value: Battery.available && (Popups.open === "pwr" || root.observatoryShown)
     }
     Binding {
         target: Journal

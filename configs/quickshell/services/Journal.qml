@@ -14,7 +14,7 @@ Singleton {
     property string scope: "boot"   // boot | prev | 7d
     property string level: "err"    // err | warn
     // Grouped entries, newest first:
-    // { key, ident, message, full, priority, count, last (ms), unit, pid, crash: { exe, signal } | null }
+    // { key, ident, byComm, message, full, priority, count, last (ms), unit, userUnit, pid, crash: { exe, signal } | null }
     property var entries: []
     // [{ unit, user }]
     property var failed: []
@@ -22,9 +22,14 @@ Singleton {
     property var upgrade: null
     property var muted: []
     property real readAt: 0
+    readonly property int maxGroups: 200
+    readonly property int slowInterval: 5 * 60 * 1000
 
     readonly property var crashes: entries.filter(e => e.crash !== null)
     readonly property int crashCount: crashes.reduce((n, e) => n + e.count, 0)
+
+    property real _lastSlow: 0
+    property var _pending: []
 
     function mute(ident) {
         muted = muted.includes(ident) ? muted.filter(m => m !== ident) : muted.concat([ident]);
@@ -37,35 +42,50 @@ Singleton {
     }
 
     function openInTerminal(e) {
+        const filter = ["-e", "-p", _priority()].concat(_scopeArgs());
         if (!e)
-            Caps.inTerminal(["journalctl", "-b", "-e"]);
+            Caps.inTerminal(["journalctl"].concat(filter));
         else if (e.crash)
             Caps.inTerminal(["coredumpctl", "info", String(e.pid)]);
         else if (e.unit !== "" && !e.unit.endsWith(".scope"))
-            Caps.inTerminal(["journalctl", "-e", e.userUnit ? "--user-unit" : "-u", e.unit]);
+            Caps.inTerminal(["journalctl"].concat(filter, [e.userUnit ? "--user-unit" : "-u", e.unit]));
         else
-            Caps.inTerminal(["journalctl", "-e", "-t", e.ident]);
+            Caps.inTerminal(["journalctl"].concat(filter, e.byComm ? ["_COMM=" + e.ident] : ["-t", e.ident]));
+    }
+
+    function _priority() {
+        return level === "warn" ? "warning" : "err";
     }
 
     function _scopeArgs() {
         return scope === "prev" ? ["-b", "-1"] : scope === "7d" ? ["--since=-7d"] : ["-b", "0"];
     }
 
+    // Commands are assigned here rather than bound, so a tab change can't run the previous
+    // tab's query (change handlers fire before dependent bindings re-evaluate).
     function refresh() {
         if (!active)
             return;
+        _pending = [];
         query.running = false;
+        query.command = ["journalctl", "-o", "json", "-q", "--no-pager", "-n", "500", "-p", _priority()].concat(_scopeArgs());
         query.running = true;
         follow.running = false;
+        follow.command = ["journalctl", "-f", "-o", "json", "-q", "-n", "0", "-p", _priority()];
         follow.running = scope === "boot";
-        units.running = true;
-        if (Caps.pkgLog !== "")
-            upgrades.running = true;
+        // Failed units and the upgrade scan change rarely; refresh them at most every few minutes.
+        if (Date.now() - _lastSlow > slowInterval) {
+            _lastSlow = Date.now();
+            units.running = true;
+            if (Caps.pkgLog !== "")
+                upgrades.running = true;
+        }
     }
 
-    function _decode(m) {
-        // Non-UTF-8 messages come through as byte arrays.
-        return typeof m === "string" ? m : Array.isArray(m) ? String.fromCharCode(...m.filter(b => b < 128)) : "";
+    function _text(m) {
+        // Non-UTF-8 messages arrive as byte arrays, repeated fields as arrays of strings.
+        const s = typeof m === "string" ? m : !Array.isArray(m) ? "" : m.every(x => typeof x === "number") ? String.fromCharCode(...m.slice(0, 4096).filter(b => b < 128)) : m.filter(x => typeof x === "string").join(" ");
+        return s.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "").replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "");
     }
 
     function _ingest(lines, replace) {
@@ -76,44 +96,50 @@ Singleton {
         for (const line of lines) {
             if (line === "")
                 continue;
-            let j;
             try {
-                j = JSON.parse(line);
+                const j = JSON.parse(line);
+                const full = _text(j.MESSAGE).trim();
+                const byComm = !j.SYSLOG_IDENTIFIER;
+                const ident = _text(j.SYSLOG_IDENTIFIER || j._COMM) || "?";
+                const crash = j.COREDUMP_EXE || /dumped core/.test(full) ? {
+                    exe: _text(j.COREDUMP_COMM) || (full.match(/\(([^)]+)\) of user/) ?? [, "?"])[1],
+                    signal: _text(j.COREDUMP_SIGNAL_NAME)
+                } : null;
+                const shown = crash ? crash.exe : ident;
+                const message = full.split("\n")[0];
+                // Numbers, hex and UUIDs vary between otherwise identical messages.
+                const shape = message.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "U").replace(/\b(0x)?[0-9a-f]*\d[0-9a-f]*\b/gi, "#");
+                const key = shown + "\u0000" + (crash ? "crash" : shape);
+                // A crash's _PID/_SYSTEMD_UNIT belong to the systemd-coredump helper, not the crashed process.
+                const pid = crash ? (j.COREDUMP_PID || j._PID || "") : (j._PID || "");
+                const unit = crash ? _text(j.COREDUMP_USER_UNIT || j.COREDUMP_UNIT) : _text(j._SYSTEMD_USER_UNIT || j._SYSTEMD_UNIT);
+                const t = Number(j.__REALTIME_TIMESTAMP) / 1000;
+                const g = byKey[key] ?? (byKey[key] = {
+                        key: key,
+                        ident: shown,
+                        byComm: !crash && byComm,
+                        message: crash ? ("core dumped" + (crash.signal ? " · " + crash.signal : "")) : message,
+                        full: full,
+                        priority: Number(j.PRIORITY),
+                        count: 0,
+                        last: 0,
+                        unit: unit,
+                        userUnit: crash ? !!j.COREDUMP_USER_UNIT : !!j._SYSTEMD_USER_UNIT,
+                        pid: pid,
+                        crash: crash
+                    });
+                g.count++;
+                if (t >= g.last) {
+                    g.last = t;
+                    g.full = full;
+                    g.pid = pid || g.pid;
+                }
+                g.priority = Math.min(g.priority, Number(j.PRIORITY));
             } catch (err) {
                 continue;
             }
-            const full = _decode(j.MESSAGE).trim();
-            const ident = j.SYSLOG_IDENTIFIER || j._COMM || "?";
-            const crash = j.COREDUMP_EXE || /dumped core/.test(full) ? {
-                exe: j.COREDUMP_COMM || (full.match(/\(([^)]+)\) of user/) ?? [, "?"])[1],
-                signal: j.COREDUMP_SIGNAL_NAME || ""
-            } : null;
-            const shown = crash ? crash.exe : ident;
-            const message = full.split("\n")[0];
-            const key = shown + "\u0000" + (crash ? "crash" : message.replace(/\d+/g, "#"));
-            const t = Number(j.__REALTIME_TIMESTAMP) / 1000;
-            const g = byKey[key] ?? (byKey[key] = {
-                    key: key,
-                    ident: shown,
-                    message: crash ? ("core dumped" + (crash.signal ? " · " + crash.signal : "")) : message,
-                    full: full,
-                    priority: Number(j.PRIORITY),
-                    count: 0,
-                    last: 0,
-                    unit: j._SYSTEMD_USER_UNIT || j._SYSTEMD_UNIT || "",
-                    userUnit: !!j._SYSTEMD_USER_UNIT,
-                    pid: j._PID || "",
-                    crash: crash
-                });
-            g.count++;
-            if (t >= g.last) {
-                g.last = t;
-                g.full = full;
-                g.pid = j._PID || g.pid;
-            }
-            g.priority = Math.min(g.priority, Number(j.PRIORITY));
         }
-        entries = Object.values(byKey).sort((a, b) => b.last - a.last);
+        entries = Object.values(byKey).sort((a, b) => b.last - a.last).slice(0, maxGroups);
     }
 
     function _save() {
@@ -123,23 +149,51 @@ Singleton {
         }));
     }
 
-    onActiveChanged: active ? refresh() : (follow.running = false)
+    // Debounced: passing through an empty workspace on the way to opening an app shouldn't
+    // start a round of queries.
+    onActiveChanged: {
+        if (active)
+            settle.restart();
+        else {
+            settle.stop();
+            follow.running = false;
+        }
+    }
     onScopeChanged: refresh()
     onLevelChanged: refresh()
 
+    Timer {
+        id: settle
+        interval: 1000
+        onTriggered: root.refresh()
+    }
+
     Process {
         id: query
-        command: ["journalctl", "-o", "json", "-q", "--no-pager", "-n", "500", "-p", root.level === "warn" ? "warning" : "err"].concat(root._scopeArgs())
         stdout: StdioCollector {
             onStreamFinished: root._ingest(text.split("\n"), true)
         }
     }
 
+    // Live lines are folded in batches, so a log burst costs one regroup per half second.
     Process {
         id: follow
-        command: ["journalctl", "-f", "-o", "json", "-q", "-n", "0", "-p", root.level === "warn" ? "warning" : "err"]
         stdout: SplitParser {
-            onRead: line => root._ingest([line], false)
+            onRead: line => {
+                root._pending.push(line);
+                if (!flush.running)
+                    flush.start();
+            }
+        }
+    }
+
+    Timer {
+        id: flush
+        interval: 500
+        onTriggered: {
+            const batch = root._pending;
+            root._pending = [];
+            root._ingest(batch, false);
         }
     }
 

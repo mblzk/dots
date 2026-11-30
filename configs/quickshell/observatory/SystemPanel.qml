@@ -52,12 +52,16 @@ SoftPanel {
         }
         Item {
             id: slot
-            Layout.preferredWidth: 210
+            Layout.fillWidth: true
+            Layout.minimumWidth: 120
+            Layout.maximumWidth: 210
             Layout.preferredHeight: 34
+        }
+        Item {
+            Layout.fillWidth: true
         }
         ColumnLayout {
             id: statCol
-            Layout.fillWidth: true
             spacing: 4
         }
     }

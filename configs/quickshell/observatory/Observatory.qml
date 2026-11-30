@@ -14,7 +14,11 @@ PanelWindow {
     required property ShellScreen modelData
     readonly property HyprlandMonitor monitor: Hyprland.monitorFor(modelData)
     readonly property bool empty: monitor?.activeWorkspace ? monitor.activeWorkspace.toplevels.values.length === 0 : false
-    readonly property real sideWidth: Math.min(480, (width - 340 - 4 * 48) / 2)
+    // Below ~1500 px the calendar leaves the observatory (it's one click away in the bar), so
+    // the side panels keep a usable width and a gap to the clock.
+    readonly property bool wide: width >= 1500
+    readonly property real margin: wide ? 96 : 64
+    readonly property real sideWidth: Math.min(480, (width - 2 * margin - 2 * 40 - (wide ? 340 : 300)) / 2)
     property real level: empty ? 1 : 0
 
     Behavior on level {
@@ -41,7 +45,7 @@ PanelWindow {
             item: system
         }
         Region {
-            item: calendar
+            item: root.wide ? calendar : null
         }
         Region {
             item: journal
@@ -81,6 +85,7 @@ PanelWindow {
 
         SoftPanel {
             id: calendar
+            visible: root.wide
             anchors.horizontalCenter: parent.horizontalCenter
             y: 226
             width: 340
@@ -92,7 +97,7 @@ PanelWindow {
 
         SystemPanel {
             id: system
-            x: 96
+            x: root.margin
             y: 64
             width: root.sideWidth
         }
@@ -100,7 +105,7 @@ PanelWindow {
         JournalPanel {
             id: journal
             anchors.right: parent.right
-            anchors.rightMargin: 96
+            anchors.rightMargin: root.margin
             y: 64
             width: root.sideWidth
         }
