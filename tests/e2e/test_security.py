@@ -3,13 +3,17 @@
 import hashlib
 import json
 import os
+import shlex
+import shutil
 import unittest
+from pathlib import Path
 
 from dots import rootbatch
-from dots.model import Ctx
+from dots.cli import build_ctx, parser
+from dots.model import SYSTEM_PATH, Ctx, DotsError
 from dots.observe import invoking_user
 from dots.pkgmgr import PackageDb
-from dots.plan import Plan, build_plan
+from dots.plan import Action, Plan, build_plan
 from dots.probes import Prober
 from dots.state import State
 from dots.target import get_target, resolve_selection, select
@@ -182,6 +186,46 @@ class TestRootLedger(unittest.TestCase):
         self.assertIn("root phase failed (exit 3)", res.out)
         self.assertFalse(policy.is_symlink())
         self.assertEqual(policy.read_bytes(), (self.sb.repo / "packs/qsfull/system/qs.policy").read_bytes(), "nothing removed")
+
+
+class TestSystemPath(unittest.TestCase):
+    """MEDIUM: root-run tools and DOTS_PRIV were resolved on the user's PATH."""
+
+    def setUp(self) -> None:
+        self.sb = Sandbox(self)
+        self.evil = self.sb.tmp / "evil-bin"
+        self.evil.mkdir()
+        for name in ("gpasswd", "sudo"):
+            (self.evil / name).write_text("#!/bin/sh\nexit 0\n")
+            (self.evil / name).chmod(0o755)
+        saved = os.environ["PATH"]
+        os.environ["PATH"] = f"{self.evil}:{saved}"
+        self.addCleanup(os.environ.__setitem__, "PATH", saved)
+
+    def test_root_script_ignores_user_path(self) -> None:
+        if not shutil.which("gpasswd", path=SYSTEM_PATH):
+            self.skipTest("no gpasswd on this machine")
+        ctx = Ctx(self.sb.repo, self.sb.repo, self.sb.home, Path("/"), self.sb.state)
+        target = get_target(load_repo(self.sb.repo), "arch-laptop")
+        act = Action("+", "group", "qsfull", "group:wheel", "group wheel", "root", data={"name": "wheel", "user": "nobody"})
+        script = rootbatch.build_script([act], ctx, target)
+        assert script is not None
+        self.assertNotIn(str(self.evil), script)
+        self.assertIn(shlex.quote(shutil.which("gpasswd", path=SYSTEM_PATH) or "") + " -a nobody wheel", script)
+
+    def test_priv_is_resolved_on_system_path(self) -> None:
+        env = {**self.sb.env(), "PATH": os.environ["PATH"], "DOTS_PRIV": "sudo"}
+        del env["DOTS_BIN_DIR"]
+        args = parser().parse_args(["plan"])
+        ctx = build_ctx(args, env, self.sb.repo)
+        self.assertNotIn(str(self.evil), ctx.priv or "")
+        self.assertEqual(ctx.priv, shutil.which("sudo", path=SYSTEM_PATH))
+
+    def test_priv_must_be_a_known_tool(self) -> None:
+        env = {**self.sb.env(), "DOTS_PRIV": str(self.evil / "sudo")}
+        args = parser().parse_args(["plan"])
+        with self.assertRaisesRegex(DotsError, "DOTS_PRIV must be one of sudo, run0, doas"):
+            build_ctx(args, env, self.sb.repo)
 
 
 if __name__ == "__main__":

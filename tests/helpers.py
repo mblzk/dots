@@ -58,7 +58,6 @@ class Sandbox:
             DOTS_BIN_DIR=str(BIN),
             DOTS_STUB_LOG=str(self.log),
             DOTS_STUB_FAIL=" ".join(sorted(self.fail)),
-            DOTS_PRIV="false",
         )
         return env
 

@@ -8,6 +8,9 @@ from pathlib import Path
 SCHEMA = 1
 MANAGERS = ("pacman", "aur", "apt")
 ROOT_MANAGERS = ("pacman", "apt")
+# Anything root executes is looked up here, never on the user's PATH.
+SYSTEM_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin"
+PRIV_TOOLS = ("sudo", "run0", "doas")
 
 Cond = tuple[str, ...]
 
@@ -188,6 +191,11 @@ class Ctx:
             cand = self.bin_dir / name
             return str(cand) if os.access(cand, os.X_OK) else None
         return shutil.which(name)
+
+    def root_tool(self, name: str) -> str | None:
+        if self.fake:
+            return self.tool(name)
+        return shutil.which(name, path=SYSTEM_PATH)
 
     def child_env(self) -> dict[str, str]:
         env = dict(os.environ)

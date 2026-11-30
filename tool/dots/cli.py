@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Mapping
 
 from . import docs, doctor, rootbatch
-from .model import Ctx, DotsError, Repo, Target
+from .model import PRIV_TOOLS, SYSTEM_PATH, Ctx, DotsError, Repo, Target
 from .pkgmgr import PackageDb
 from .plan import Plan, build_plan, build_uninstall, origin_for, record_of, render
 from .probes import Prober
@@ -40,7 +40,11 @@ def build_ctx(args: argparse.Namespace, environ: Mapping[str, str], manifest_roo
             raise DotsError(f"{label} must be an absolute path: {p}")
     if root != Path("/") and not bin_s:
         raise DotsError("--root other than / needs DOTS_BIN_DIR (stub tools); refusing to touch the real system")
-    priv = environ.get("DOTS_PRIV") or next((p for p in ("sudo", "run0", "doas") if shutil.which(p)), None)
+    wanted = environ.get("DOTS_PRIV")
+    if wanted and wanted not in PRIV_TOOLS:
+        raise DotsError(f"DOTS_PRIV must be one of {', '.join(PRIV_TOOLS)}, not {wanted!r}")
+    found = (shutil.which(p, path=SYSTEM_PATH) for p in ([wanted] if wanted else PRIV_TOOLS))
+    priv = next((p for p in found if p), None)
     return Ctx(
         manifest_root=manifest_root,
         repo=repo.resolve(),

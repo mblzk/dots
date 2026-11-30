@@ -83,7 +83,7 @@ def q(argv: list[str]) -> str:
 
 
 def need_tool(ctx: Ctx, name: str) -> str:
-    path = ctx.tool(name)
+    path = ctx.root_tool(name)
     if path is None:
         raise DotsError(f"{name} not found" + (" in DOTS_BIN_DIR" if ctx.fake else ""))
     return path
