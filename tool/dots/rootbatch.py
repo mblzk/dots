@@ -6,6 +6,7 @@ Each finished operation prints "DOTS-OK <id>" so state can record exactly what h
 
 from __future__ import annotations
 
+import os
 import shlex
 import subprocess
 import sys
@@ -21,8 +22,9 @@ trap 'rm -rf -- "$dots_tmp"' EXIT
 dots_fail() { printf 'DOTS-FAIL %s: %s\n' "$1" "$2" >&2; exit 3; }
 dots_sha() { sha256sum -- "$1" | cut -d' ' -f1; }
 dots_present() { [ -e "$1" ] || [ -L "$1" ]; }
+dots_owned() { [ -f "$1" ] && [ ! -L "$1" ] && [ "$(stat -c %u -- "$1")" = "$dots_uid" ]; }
 dots_put() {
-    local id=$1 src=$2 src_sha=$3 dst=$4 mode=$5 owner=$6 group=$7 expect=$8 bak=$9
+    local id=$1 src=$2 src_sha=$3 dst=$4 mode=$5 owner=$6 group=$7 expect=$8 bak=$9 ledger=${10}
     # The repo is user-writable: copy the source once into root's private dir, verify
     # the copy, and never read the repo path again.
     local copy="$dots_tmp/src"
@@ -45,22 +47,32 @@ dots_put() {
         install -m "$mode" -- "$copy" "$tmp"
     fi
     mv -fT -- "$tmp" "$dst"
+    # Root-owned record that dots installed this content; removal requires it.
+    mkdir -p -- "${ledger%/*}"
+    printf '%s\n' "$src_sha" >"$ledger.dots-new"
+    mv -fT -- "$ledger.dots-new" "$ledger"
     echo "DOTS-OK $id"
 }
 dots_rm() {
-    local id=$1 dst=$2 expect=$3 restore=$4 stash=$5
+    local id=$1 dst=$2 expect=$3 restore=$4 stash=$5 ledger=$6
+    dots_owned "$ledger" || dots_fail "$id" "no root-owned ledger entry, dots did not install $dst"
+    if [ -n "$restore" ] && dots_present "$restore"; then
+        dots_owned "$restore" || dots_fail "$id" "backup is not a root-owned regular file: $restore"
+    fi
     if dots_present "$dst"; then
         if [ -n "$stash" ]; then
             mkdir -p -- "${stash%/*}"
             mv -T -- "$dst" "$stash"
         else
-            { [ -f "$dst" ] && [ ! -L "$dst" ] && [ "$(dots_sha "$dst")" = "$expect" ]; } || dots_fail "$id" "changed since the plan: $dst"
+            { [ "$(cat -- "$ledger")" = "$expect" ] && [ -f "$dst" ] && [ ! -L "$dst" ] && [ "$(dots_sha "$dst")" = "$expect" ]; } ||
+                dots_fail "$id" "changed since the plan or not installed by dots: $dst"
             rm -f -- "$dst"
         fi
     fi
     if [ -n "$restore" ] && dots_present "$restore" && ! dots_present "$dst"; then
         mv -T -- "$restore" "$dst"
     fi
+    rm -f -- "$ledger"
     echo "DOTS-OK $id"
 }
 """
@@ -86,7 +98,7 @@ def build_script(actions: list[Action], ctx: Ctx, target: Target, *, sysupgrade:
     acts = [a for a in actions if a.phase == "root" and a.is_change]
     if not acts:
         return None
-    lines = [HELPERS.rstrip("\n")]
+    lines = [HELPERS.rstrip("\n"), f"dots_uid={os.getuid() if ctx.fake else 0}"]
     owner = not ctx.fake
 
     installs = [a for a in acts if a.kind == "package" and a.op == "+"]
@@ -122,12 +134,12 @@ def build_script(actions: list[Action], ctx: Ctx, target: Target, *, sysupgrade:
             lines.append(
                 q([
                     "dots_put", a.id, d["src"], d["src_sha"], d["dst"], f"{d['mode']:04o}",
-                    d["owner"] if owner else "", d["group"] if owner else "", d["expect"], d["backup"],
+                    d["owner"] if owner else "", d["group"] if owner else "", d["expect"], d["backup"], d["ledger"],
                 ])
             )
         elif a.kind == "file" and a.op == "-":
             stash = d.get("stash") if isinstance(d.get("stash"), str) else ""
-            lines.append(q(["dots_rm", a.id, d["dst"], d["expect"], d.get("restore", ""), stash]))
+            lines.append(q(["dots_rm", a.id, d["dst"], d["expect"], d.get("restore", ""), stash, d["ledger"]]))
 
     if systemctl:
         lines.append(q([systemctl, "daemon-reload"]))

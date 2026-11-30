@@ -78,6 +78,22 @@ class Planner:
         self.state = state
         self.db = db
 
+    def ledger(self, dst_rel: str) -> str:
+        return str(self.ctx.on_root(f"/var/lib/dotfiles/ledger{dst_rel}"))
+
+    def ledger_sha(self, dst_rel: str) -> str | None:
+        """The sha dots recorded as root when it installed dst_rel, if the entry is trustworthy."""
+        path = Path(self.ledger(dst_rel))
+        want_uid = os.getuid() if self.ctx.fake else 0
+        try:
+            st = path.lstat()
+        except OSError:
+            return None
+        if not path.is_file() or path.is_symlink() or st.st_uid != want_uid:
+            return None
+        text = read_text(path)
+        return text.strip() if text else None
+
     def root_backup(self, stamp: str, dst: str) -> str:
         return str(self.ctx.on_root(f"/var/backups/dotfiles/{stamp}{dst}"))
 
@@ -156,6 +172,7 @@ class Planner:
         data = {
             "src": str(src), "src_sha": src_sha, "dst": str(dst), "dst_rel": sf.dst, "mode": sf.mode,
             "owner": sf.owner, "group": sf.group, "expect": info.sha or "absent", "backup": "",
+            "ledger": self.ledger(sf.dst),
         }
         if not info.exists:
             return Action("+", "file", res.name, aid, label, "root", data=data)
@@ -233,9 +250,14 @@ class Planner:
             phase = "root" if kind == "file" else "user"
             label = f"file {ctx.display(dst)}"
             data["expect"] = info.sha or "absent"
+            if kind == "file":
+                data["ledger"] = self.ledger(rec["dst_rel"])
+                if self.ledger_sha(rec["dst_rel"]) is None:
+                    return Action("?", kind, pack, aid, label, phase, note="dots has no root ledger entry for it; left alone", data=data)
             if not info.exists:
                 return Action("?", kind, pack, aid, label, phase, note="already gone", data=data)
-            if info.sha == rec.get("sha"):
+            installed_sha = self.ledger_sha(rec["dst_rel"]) if kind == "file" else rec.get("sha")
+            if info.sha == rec.get("sha") == installed_sha:
                 return Action("-", kind, pack, aid, label, phase, note=self.restore_note(restore), data=data)
             if force:
                 stash = self.root_backup(new_stamp(), rec.get("dst_rel", "")) if kind == "file" else True

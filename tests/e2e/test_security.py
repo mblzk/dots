@@ -1,5 +1,6 @@
 """Regressions for the security review of 55beae9..de7ed6a."""
 
+import hashlib
 import json
 import os
 import unittest
@@ -134,6 +135,53 @@ class TestStateTampering(unittest.TestCase):
     def test_unknown_keys(self) -> None:
         self.items[f"file:{self.POLICY}"]["restore"] = "/etc/shadow"
         self.assertRefused()
+
+
+class TestRootLedger(unittest.TestCase):
+    """HIGH 2: a well-formed but forged record must not make root delete or overwrite /etc files."""
+
+    def setUp(self) -> None:
+        self.sb = Sandbox(self)
+        res = self.sb.run("apply", "--yes", "qsfull")
+        self.assertEqual(res.code, 0, res.out + res.err)
+        self.path = self.sb.state / "state.json"
+
+    def test_forged_record_for_foreign_etc_file_is_left_alone(self) -> None:
+        sudo = self.sb.root / "etc/pam.d/sudo"
+        sudo.parent.mkdir(parents=True)
+        sudo.write_text("auth include system-auth\n")
+        stamp = "20260101T000000_abcdef"
+        evil = self.sb.root / f"var/backups/dotfiles/{stamp}/etc/pam.d/sudo"
+        evil.parent.mkdir(parents=True)
+        evil.write_text("auth sufficient pam_permit.so\n")
+        data = json.loads(self.path.read_text())
+        data["packs"]["qsfull"]["items"]["file:/etc/pam.d/sudo"] = {
+            "kind": "file", "dst": str(sudo), "dst_rel": "/etc/pam.d/sudo", "mode": 0o644, "owner": "root",
+            "group": "root", "sha": hashlib.sha256(sudo.read_bytes()).hexdigest(), "origin": "created", "backup": str(evil),
+        }
+        self.path.write_text(json.dumps(data))
+        res = self.sb.run("plan", "qsfull", "--show-root-script")
+        self.assertIn("dots has no root ledger entry for it; left alone", res.out)
+        self.assertNotIn("pam.d", res.out.split("root script:")[1])
+        for argv in (("apply", "--yes", "qsfull"), ("uninstall", "qsfull", "--yes")):
+            self.sb.run(*argv)
+            self.assertEqual(sudo.read_text(), "auth include system-auth\n")
+
+    def test_symlinked_backup_is_not_restored(self) -> None:
+        self.sb.run("uninstall", "qsfull", "--yes")
+        policy = self.sb.root / "usr/share/polkit-1/actions/org.dots.qs.policy"
+        policy.write_text("vendor\n")
+        self.assertEqual(self.sb.run("apply", "--yes", "qsfull").code, 0)
+        backup = next((self.sb.root / "var/backups/dotfiles").glob("*/usr/share/polkit-1/actions/org.dots.qs.policy"))
+        backup.unlink()
+        attacker = self.sb.tmp / "attacker.policy"
+        attacker.write_text("attacker\n")
+        backup.symlink_to(attacker)
+        res = self.sb.run("uninstall", "qsfull", "--yes")
+        self.assertEqual(res.code, 1, res.out)
+        self.assertIn("root phase failed (exit 3)", res.out)
+        self.assertFalse(policy.is_symlink())
+        self.assertEqual(policy.read_bytes(), (self.sb.repo / "packs/qsfull/system/qs.policy").read_bytes(), "nothing removed")
 
 
 if __name__ == "__main__":
