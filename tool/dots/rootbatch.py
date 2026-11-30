@@ -16,12 +16,20 @@ from .plan import Action
 
 HELPERS = r"""set -euo pipefail
 umask 022
+dots_tmp=$(mktemp -d)
+trap 'rm -rf -- "$dots_tmp"' EXIT
 dots_fail() { printf 'DOTS-FAIL %s: %s\n' "$1" "$2" >&2; exit 3; }
 dots_sha() { sha256sum -- "$1" | cut -d' ' -f1; }
 dots_present() { [ -e "$1" ] || [ -L "$1" ]; }
 dots_put() {
     local id=$1 src=$2 src_sha=$3 dst=$4 mode=$5 owner=$6 group=$7 expect=$8 bak=$9
-    { [ -f "$src" ] && [ "$(dots_sha "$src")" = "$src_sha" ]; } || dots_fail "$id" "source changed since the plan: $src"
+    # The repo is user-writable: copy the source once into root's private dir, verify
+    # the copy, and never read the repo path again.
+    local copy="$dots_tmp/src"
+    rm -f -- "$copy"
+    [ ! -L "$src" ] || dots_fail "$id" "source is a symlink: $src"
+    cp -P -- "$src" "$copy"
+    { [ -f "$copy" ] && [ ! -L "$copy" ] && [ "$(dots_sha "$copy")" = "$src_sha" ]; } || dots_fail "$id" "source changed since the plan: $src"
     if dots_present "$dst"; then
         { [ -f "$dst" ] && [ ! -L "$dst" ]; } || dots_fail "$id" "not a regular file: $dst"
         [ "$(dots_sha "$dst")" = "$expect" ] || dots_fail "$id" "changed since the plan: $dst"
@@ -32,9 +40,9 @@ dots_put() {
     mkdir -p -- "${dst%/*}"
     local tmp="${dst%/*}/.${dst##*/}.dots-new"
     if [ -n "$owner" ]; then
-        install -m "$mode" -o "$owner" -g "$group" -- "$src" "$tmp"
+        install -m "$mode" -o "$owner" -g "$group" -- "$copy" "$tmp"
     else
-        install -m "$mode" -- "$src" "$tmp"
+        install -m "$mode" -- "$copy" "$tmp"
     fi
     mv -fT -- "$tmp" "$dst"
     echo "DOTS-OK $id"

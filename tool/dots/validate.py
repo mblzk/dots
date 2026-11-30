@@ -253,8 +253,8 @@ def parse_system_files(fs: list[Fields], repo_root: Path) -> tuple[SystemFile, .
     out = []
     for f in fs:
         src = check_src(f, "src", f.str("src"), repo_root)
-        if not (repo_root / src).is_file():
-            raise f.err("src", "system_file src must be a regular file")
+        if (repo_root / src).is_symlink() or not (repo_root / src).is_file():
+            raise f.err("src", "system_file src must be a regular file, not a symlink")
         dst = check_path(f, "dst", f.str("dst"))
         if not dst.startswith(SYSTEM_PREFIXES) or dst.endswith("/"):
             raise f.err("dst", f"dst must be a file below one of {', '.join(SYSTEM_PREFIXES)}")

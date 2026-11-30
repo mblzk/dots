@@ -140,8 +140,8 @@ class Planner:
         src = ctx.repo / sf.src
         dst = ctx.on_root(sf.dst)
         label = f"file {sf.dst} ({sf.mode:04o} {sf.owner}:{sf.group}) <- {sf.src}"
-        if not src.is_file():
-            errors.append(f"{res.name}: {sf.src} is not a regular file in {ctx.repo}")
+        if src.is_symlink() or not src.is_file():
+            errors.append(f"{res.name}: {sf.src} must be a regular file (not a symlink) in {ctx.repo}")
             return None
         owner_pkg = self.db.owner_of(sf.dst)
         if owner_pkg:
