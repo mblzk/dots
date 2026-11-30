@@ -34,8 +34,9 @@ hl.on("hyprland.start", function()
     hl.exec_cmd([[swayidle -w before-sleep 'swaylock -C ~/.config/swaylock/swaylock.conf']])
 
     -- Bar, observatory and the session's polkit agent (~/.config/quickshell/shell.qml).
-    -- Runs as a user service so a crash restarts it; plain qs until the unit is installed.
-    hl.exec_cmd("systemctl --user start quickshell.service || qs -n")
+    -- Runs as a user service so a crash restarts it. Exactly one of the two: a plain qs
+    -- after a failed start raced the service into a second bar.
+    hl.exec_cmd([[sh -c 'if systemctl --user cat quickshell.service >/dev/null 2>&1; then systemctl --user start quickshell.service; else exec qs -n; fi']])
 end)
 
 ------------------------------

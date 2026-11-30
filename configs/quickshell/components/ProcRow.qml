@@ -19,13 +19,20 @@ RowLayout {
     Layout.fillWidth: true
     spacing: 10
 
+    // The name column takes whatever the fixed columns leave and may shrink to nothing:
+    // a Text's natural width is otherwise its minimum, and a long kernel-thread name
+    // (kworker/u16:2-events_power_efficient) pushed the row out of the panel.
     RowLayout {
         Layout.fillWidth: true
+        Layout.preferredWidth: 1
+        Layout.minimumWidth: 0
         spacing: 5
 
         Label {
             Layout.alignment: Qt.AlignBaseline
-            Layout.maximumWidth: 160
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.maximumWidth: implicitWidth
             text: root.name
             color: Theme.g70
             elide: Text.ElideRight
