@@ -74,7 +74,7 @@ Singleton {
         follow.command = ["journalctl", "-f", "-o", "json", "-q", "-n", "0", "-p", _priority()];
         follow.running = scope === "boot";
         // Failed units and the upgrade scan change rarely; refresh them at most every few minutes.
-        if (Date.now() - _lastSlow > slowInterval) {
+        if (Caps.ready && Date.now() - _lastSlow > slowInterval) {
             _lastSlow = Date.now();
             units.running = true;
             if (Caps.pkgLog !== "")
