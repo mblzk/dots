@@ -1,0 +1,145 @@
+#!/bin/bash
+# Device power control for the bar's device manager. Started once through pkexec (polkit
+# action org.dotfiles.qs.devctl, auth_admin_keep) and kept running while the window is open:
+# reads one command per line on stdin, answers one line on stdout.
+#   pm <dev> auto|on            runtime power management
+#   wake <dev> enabled|disabled wakeup source
+#   unbind <dev>                detach the driver
+#   bind <dev> <driver>         attach a driver
+#   remove <dev>                PCI: remove from the bus; USB: deauthorize
+#   rescan                      bring removed/deauthorized devices back
+#   quit
+# <dev> is a PCI address (0000:00:14.3) or a USB port path (1-10). The device holding /,
+# GPUs driving a connected display and PCI bridges are refused here, not just in the UI.
+# Installed root-owned to /usr/local/libexec; never run it from the repository.
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin
+umask 022
+
+readonly SYS=/sys
+
+[[ $(id -u) -eq 0 ]] || { echo "err must run as root"; exit 1; }
+
+# sysfs paths that must not lose their parent device.
+protected=()
+
+add_block() {
+    local name=$1 s
+    [[ -e $SYS/class/block/$name ]] || return 0
+    protected+=("$(readlink -f "$SYS/class/block/$name")")
+    for s in "$SYS/class/block/$name"/slaves/*; do
+        if [[ -e $s ]]; then add_block "$(basename "$s")"; fi
+    done
+    return 0
+}
+
+root_src=$(findmnt -no SOURCE / 2>/dev/null || true)
+root_src=${root_src%%[*}
+# `if` rather than `&&` throughout: under set -e a false test as a function's last command exits.
+if [[ -n $root_src && -e $root_src ]]; then
+    add_block "$(basename "$(readlink -f "$root_src")")"
+fi
+
+for status in "$SYS"/class/drm/card*-*/status; do
+    if [[ -r $status && $(<"$status") == connected ]]; then
+        protected+=("$(readlink -f "$(dirname "$status")")")
+    fi
+done
+
+reply() { printf '%s\n' "$*"; }
+
+# Sets $bus and $path for a validated device token, or fails.
+resolve() {
+    local dev=$1 real
+    if [[ $dev =~ ^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$ ]]; then
+        bus=pci
+    elif [[ $dev =~ ^[0-9]{1,3}-[0-9]{1,3}(\.[0-9]{1,3}){0,6}$ ]]; then
+        bus=usb
+    else
+        return 1
+    fi
+    path=$SYS/bus/$bus/devices/$dev
+    [[ -e $path ]] || return 1
+    real=$(readlink -f "$path")
+    [[ $real == "$SYS"/devices/* ]] || return 1
+    path=$real
+}
+
+is_protected() {
+    local p
+    for p in "${protected[@]}"; do
+        [[ $p == "$path" || $p == "$path"/* ]] && return 0
+    done
+    if [[ $bus == pci && -r $path/class ]]; then
+        case $(<"$path/class") in
+            0x0600*|0x0604*) return 0 ;;
+        esac
+    fi
+    return 1
+}
+
+write() {
+    local file=$1 value=$2
+    [[ -w $file ]] || return 1
+    printf '%s' "$value" > "$file"
+}
+
+handle() {
+    local cmd=$1 dev=${2:-} arg=${3:-} extra=${4:-} drv
+    [[ -z $extra ]] || { reply "err too many arguments"; return; }
+    case $cmd in
+    rescan)
+        [[ -z $dev ]] || { reply "err usage: rescan"; return; }
+        write "$SYS/bus/pci/rescan" 1 || true
+        for a in "$SYS"/bus/usb/devices/*/authorized; do
+            if [[ -r $a && $(<"$a") == 0 ]]; then write "$a" 1 || true; fi
+        done
+        reply "ok rescan"
+        return
+        ;;
+    pm | wake | unbind | bind | remove) ;;
+    *) reply "err unknown command"; return ;;
+    esac
+    resolve "$dev" || { reply "err unknown device"; return; }
+    if [[ $cmd != wake && $cmd != bind ]] && is_protected; then
+        reply "err protected $dev"
+        return
+    fi
+    case $cmd in
+    pm)
+        [[ $arg == auto || $arg == on ]] || { reply "err usage: pm <dev> auto|on"; return; }
+        write "$path/power/control" "$arg" || { reply "err no runtime pm on $dev"; return; }
+        ;;
+    wake)
+        [[ $arg == enabled || $arg == disabled ]] || { reply "err usage: wake <dev> enabled|disabled"; return; }
+        write "$path/power/wakeup" "$arg" || { reply "err no wakeup on $dev"; return; }
+        ;;
+    unbind)
+        [[ -z $arg ]] || { reply "err usage: unbind <dev>"; return; }
+        [[ -L $path/driver ]] || { reply "err no driver on $dev"; return; }
+        drv=$(basename "$(readlink "$path/driver")")
+        write "$SYS/bus/$bus/drivers/$drv/unbind" "$dev" || { reply "err unbind failed"; return; }
+        ;;
+    bind)
+        [[ $arg =~ ^[A-Za-z0-9_-]{1,64}$ && -d $SYS/bus/$bus/drivers/$arg ]] || { reply "err unknown driver"; return; }
+        write "$SYS/bus/$bus/drivers/$arg/bind" "$dev" || { reply "err bind failed"; return; }
+        ;;
+    remove)
+        [[ -z $arg ]] || { reply "err usage: remove <dev>"; return; }
+        if [[ $bus == pci ]]; then
+            write "$path/remove" 1 || { reply "err remove failed"; return; }
+        else
+            write "$path/authorized" 0 || { reply "err deauthorize failed"; return; }
+        fi
+        ;;
+    esac
+    reply "ok $cmd $dev"
+}
+
+reply "ready"
+while IFS= read -r -n 256 line; do
+    read -r cmd dev arg extra <<< "$line" || true
+    [[ ${cmd:-} == quit ]] && break
+    [[ -n ${cmd:-} ]] || continue
+    handle "$cmd" "${dev:-}" "${arg:-}" "${extra:-}" || reply "err failed"
+done

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Installed by the dotfiles quickshell pack. Each action maps to exactly one root helper
+     in /usr/local/libexec, which validates its own arguments. -->
+<policyconfig>
+  <action id="org.dotfiles.qs.charge-limit">
+    <description>Set the battery charge limit</description>
+    <message>Changing the battery charge limit</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/qs-charge-limit</annotate>
+  </action>
+  <action id="org.dotfiles.qs.devctl">
+    <description>Change device power settings</description>
+    <message>Authentication is required to change device power settings</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/qs-devctl</annotate>
+  </action>
+</policyconfig>

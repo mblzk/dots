@@ -1,0 +1,12 @@
+[Unit]
+Description=Re-apply the battery charge limit set from the bar
+# Thresholds live in the battery firmware on some laptops and reset at boot on others.
+After=multi-user.target
+ConditionPathExists=/etc/qs-charge-limit.conf
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/qs-charge-limit restore
+
+[Install]
+WantedBy=multi-user.target
