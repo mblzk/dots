@@ -230,3 +230,30 @@ class TestStale(UserPhaseCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestUserUnitFromLink(UserPhaseCase):
+    """A pack that links its own user unit file and enables it (regression: the enable used
+    to run before the link existed, so systemctl --user reported the unit missing)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        pack = self.sb.repo / "packs/svc"
+        pack.mkdir(parents=True)
+        (pack / "README.md").write_text("# svc\n\n## What & why\nx\n\n## System changes\nx\n\n## Manual steps\nx\n\n## Troubleshooting\nx\n")
+        (pack / "pack.toml").write_text(
+            'schema = 1\nname = "svc"\ndescription = "user service from a linked unit file"\n\n'
+            '[[unit]]\nname = "svc.service"\nscope = "user"\nenable = true\n\n'
+            '[[link]]\nsrc = "configs/svc/svc.service"\ndst = "~/.config/systemd/user/svc.service"\n'
+        )
+        (self.sb.repo / "configs/svc").mkdir(parents=True)
+        (self.sb.repo / "configs/svc/svc.service").write_text("[Service]\nExecStart=/bin/true\n[Install]\nWantedBy=default.target\n")
+
+    def test_unit_is_enabled_after_its_unit_file_is_linked(self) -> None:
+        res = self.sb.run("apply", "svc", "--user-only", "--yes")
+        self.assertEqual(res.code, 0, res.out + res.err)
+        self.assertTrue((self.sb.home / ".config/systemd/user/default.target.wants/svc.service").is_symlink())
+        calls = self.sb.calls_of("systemctl")
+        self.assertIn(["systemctl", "--user", "daemon-reload"], calls)
+        self.assertLess(calls.index(["systemctl", "--user", "daemon-reload"]), calls.index(["systemctl", "--user", "enable", "--", "svc.service"]))
+        self.assertIn("0 to create", self.sb.run("plan", "svc").out)

@@ -14,7 +14,13 @@ if ((user)); then wants="$HOME/.config/systemd/user/default.target.wants"; else 
 verb=${args[0]:-}
 for u in "${args[@]:1}"; do
     case $verb in
-        enable) mkdir -p "$wants"; ln -sfn "/usr/lib/systemd/system/$u" "$wants/$u" ;;
+        enable)
+            # Like real systemctl: a user unit must have a unit file to be enabled.
+            if ((user)) && [[ ! -e $HOME/.config/systemd/user/$u && ! -e $DOTS_ROOT/usr/lib/systemd/user/$u ]]; then
+                echo "Failed to enable unit: Unit $u does not exist" >&2
+                exit 1
+            fi
+            mkdir -p "$wants"; ln -sfn "/usr/lib/systemd/system/$u" "$wants/$u" ;;
         disable) rm -f "$wants/$u" ;;
         is-enabled | is-active) [[ -L "$wants/$u" ]] || exit 3 ;;
     esac

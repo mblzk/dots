@@ -122,11 +122,28 @@ def record_adoptions(plan: Plan, state: State) -> None:
             state.forget(a.pack, a.id)
 
 
+def user_order(actions: list[Action]) -> list[Action]:
+    """Removals first, disabling units before their files go; then additions, creating links and
+    files before enabling units, since a pack may link the unit file it enables."""
+    removals = [a for a in actions if a.op == "-"]
+    additions = [a for a in actions if a.op != "-"]
+    return ([a for a in removals if a.kind == "unit"] + [a for a in removals if a.kind != "unit"]
+            + [a for a in additions if a.kind != "unit"] + [a for a in additions if a.kind == "unit"])
+
+
 def run_user_phase(plan: Plan, state: State, say: Say) -> list[str]:
     ctx = plan.ctx
     backups = Backups(ctx, plan.stamp)
     errors = []
-    for a in plan.phase("user"):
+    reloaded = False
+    for a in user_order(plan.phase("user")):
+        if a.kind == "unit" and a.op != "-" and not reloaded:
+            # systemd --user only sees unit files linked a moment ago after a reload.
+            reloaded = True
+            try:
+                run_tool(ctx, ["systemctl", "--user", "daemon-reload"])
+            except DotsError as exc:
+                say(f"  warning: {exc}")
         try:
             backup = apply_user_action(a, ctx, state, backups, say)
         except (OSError, DotsError) as exc:
