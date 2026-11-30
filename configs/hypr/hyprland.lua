@@ -26,7 +26,6 @@ local menu     = "anyrun"
 ------------------
 
 hl.on("hyprland.start", function()
-    hl.exec_cmd("/usr/lib/polkit-kde-authentication-agent-1")
     hl.exec_cmd("easyeffects --gapplication-service")
     hl.exec_cmd("hyprpaper")
     hl.exec_cmd("nm-applet")
@@ -34,8 +33,9 @@ hl.on("hyprland.start", function()
     -- Lock before suspend. No idle timeouts: no autolock, no autosuspend.
     hl.exec_cmd([[swayidle -w before-sleep 'swaylock -C ~/.config/swaylock/swaylock.conf']])
 
-    -- Status bar, popups and power widget (~/.config/quickshell/shell.qml).
-    hl.exec_cmd("qs")
+    -- Bar, observatory and the session's polkit agent (~/.config/quickshell/shell.qml).
+    -- Runs as a user service so a crash restarts it; plain qs until the unit is installed.
+    hl.exec_cmd("systemctl --user start quickshell.service || qs -n")
 end)
 
 ------------------------------

@@ -10,6 +10,8 @@ BarPopup {
     id: root
 
     readonly property string batName: Caps.batteries[0]?.name ?? ""
+    readonly property var limitBattery: Caps.batteries.find(b => b.endThreshold) ?? null
+    property int limit: 0
     // The 10-minute mean from UPower's log is steadier than the instantaneous rate.
     readonly property real avgWatts: isFinite(BatteryHistory.recentWatts) ? BatteryHistory.recentWatts : Battery.watts
     readonly property real etaMinutes: Battery.discharging && avgWatts > 0.1 ? Battery.dev.energy / avgWatts * 60 : 0
@@ -29,6 +31,19 @@ BarPopup {
     FileView {
         path: root.visible && root.batName !== "" ? `/sys/class/power_supply/${root.batName}/cycle_count` : ""
         onLoaded: root.cycles = parseInt(text())
+    }
+
+    FileView {
+        id: endThreshold
+        path: root.visible && root.limitBattery ? `/sys/class/power_supply/${root.limitBattery.name}/charge_control_end_threshold` : ""
+        onLoaded: root.limit = parseInt(text())
+    }
+
+    Connections {
+        target: Privileged
+        function onChargeLimitApplied() {
+            endThreshold.reload();
+        }
     }
 
     ColumnLayout {
@@ -74,6 +89,7 @@ BarPopup {
             projecting: Battery.discharging && root.etaMinutes > 0
             etaMinutes: root.etaMinutes
             avgWatts: root.avgWatts
+            limit: root.limit
         }
 
         KeyValue {
@@ -90,6 +106,47 @@ BarPopup {
             visible: Battery.discharging
             key: "avg draw · 10 min"
             value: root.avgWatts.toFixed(1) + " W"
+        }
+
+        Section {
+            visible: Caps.canSetChargeLimit && root.limitBattery !== null
+            title: "CHARGE LIMIT"
+
+            Tabs {
+                options: ["80", "90", "100"]
+                labels: ({
+                        "80": "80%",
+                        "90": "90%",
+                        "100": "100%"
+                    })
+                current: String(root.limit)
+                onPicked: v => Privileged.setChargeLimit(root.limitBattery.name, Number(v), root.limitBattery.startThreshold)
+            }
+        }
+        Label {
+            visible: Privileged.chargeError !== ""
+            Layout.fillWidth: true
+            text: Privileged.chargeError
+            color: Theme.red
+            font.pixelSize: Theme.smallSize
+            wrapMode: Text.Wrap
+        }
+
+        RowLayout {
+            visible: Caps.canControlDevices
+            Layout.fillWidth: true
+            Layout.topMargin: 8
+
+            Item {
+                Layout.fillWidth: true
+            }
+            FlatButton {
+                text: "DEVICES ↗"
+                onClicked: {
+                    Devices.open = true;
+                    root.dismissed();
+                }
+            }
         }
     }
 }

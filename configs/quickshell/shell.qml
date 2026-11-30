@@ -7,6 +7,8 @@ import Quickshell.Io
 import qs
 import qs.bar
 import qs.observatory
+import qs.polkit
+import qs.devices
 import qs.services
 
 ShellRoot {
@@ -25,6 +27,10 @@ ShellRoot {
 
         Observatory {}
     }
+
+    PolkitPrompt {}
+
+    DeviceManager {}
 
     LazyLoader {
         active: Quickshell.screens.length > 0
@@ -78,6 +84,10 @@ ShellRoot {
 
         function toggle(name: string): void {
             Popups.toggle(name, focusedScreen());
+        }
+
+        function devices(): void {
+            Devices.toggle();
         }
 
         function state(): string {

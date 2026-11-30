@@ -24,11 +24,15 @@ Singleton {
     property string zone: ""
     property string terminal: ""
     property string monitor: ""
+    // Root helpers found installed: "qs-charge-limit", "qs-devctl".
+    property var helpers: []
     property real lat: NaN
     property real lon: NaN
 
     readonly property bool hasBattery: batteries.length > 0
     readonly property bool hasChargeLimit: batteries.some(b => b.endThreshold)
+    readonly property bool canSetChargeLimit: hasChargeLimit && helpers.includes("qs-charge-limit")
+    readonly property bool canControlDevices: helpers.includes("qs-devctl")
     readonly property bool hasLocation: !isNaN(lat) && !isNaN(lon)
 
     // Runs a command in the user's terminal, e.g. inTerminal(["journalctl", "-b"]).
@@ -52,7 +56,7 @@ Singleton {
 
     function _parse(txt) {
         let terminal = "", monitor = "", model = "", threads = 0, tempPath = "", pkgManager = "", pkgLog = "", zone = "", lat = NaN, lon = NaN, override = null;
-        const batteries = [], interfaces = [], radios = [];
+        const batteries = [], interfaces = [], radios = [], helpers = [];
         for (const line of txt.split("\n")) {
             const f = line.split("|");
             switch (f[0]) {
@@ -83,6 +87,9 @@ Singleton {
                     [lat, lon] = c;
                 break;
             }
+            case "helper":
+                helpers.push(f[1]);
+                break;
             case "term":
                 terminal = f[1];
                 break;
@@ -107,6 +114,7 @@ Singleton {
         root.zone = zone;
         root.terminal = terminal;
         root.monitor = monitor;
+        root.helpers = helpers;
         root.lat = lat;
         root.lon = lon;
         ready = true;

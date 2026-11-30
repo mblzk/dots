@@ -52,6 +52,14 @@ for m in btop htop top; do
     command -v "$m" >/dev/null 2>&1 && { echo "monitor|$m"; break; }
 done
 
+# Root helpers count only when installed root-owned and not writable by anyone else.
+if command -v pkexec >/dev/null 2>&1; then
+    for h in qs-charge-limit qs-devctl; do
+        f=/usr/local/libexec/$h
+        [ -x "$f" ] && [ "$(stat -c %u "$f")" = 0 ] && [ -z "$(find "$f" -perm /022)" ] && echo "helper|$h"
+    done
+fi
+
 zone=$(readlink -f /etc/localtime 2>/dev/null | sed 's|.*/zoneinfo/||')
 # zone1970.tab omits zones merged since 1970 (e.g. Europe/Stockholm); zone.tab lists them all.
 if [ -n "$zone" ]; then
