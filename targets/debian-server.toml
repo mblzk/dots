@@ -1,0 +1,10 @@
+id = "debian-server"
+description = "Headless Debian server (modelled and tested; not yet run on a real machine)"
+inherits = "debian"
+default_collection = "server"
+
+[expect]
+os_id = ["debian", "ubuntu"]
+
+[probe_values]
+has-battery = false

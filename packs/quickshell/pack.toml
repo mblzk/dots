@@ -1,0 +1,10 @@
+schema = 1
+name = "quickshell"
+description = "Quickshell status bar, popups and power widget"
+
+[packages]
+pacman = ["quickshell", "ttf-ibm-plex"]
+
+[[link]]
+src = "configs/quickshell"
+dst = "~/.config/quickshell"

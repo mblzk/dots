@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Fake pkaction: --action-id X succeeds if a policy below the fake root declares X.
+. "$(dirname "$0")/_stub.sh"
+id=""
+while (($#)); do
+    case $1 in --action-id) id=$2; shift ;; esac
+    shift
+done
+grep -rqF "id=\"$id\"" "$DOTS_ROOT/usr/share/polkit-1/actions" 2>/dev/null

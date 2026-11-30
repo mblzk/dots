@@ -1,0 +1,7 @@
+id = "arch-laptop"
+description = "Arch laptop"
+inherits = "arch"
+
+[expect]
+os_id = ["arch"]
+probes = ["has-battery"]

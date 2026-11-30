@@ -1,0 +1,80 @@
+schema = 1
+name = "qsfull"
+description = "Full-schema fixture modelled on the quickshell worked example"
+requires = ["alpha"]
+notes = ["log out and back in to start the bar"]
+
+[packages]
+pacman = ["quickshell", "ttf-ibm-plex"]
+
+[[link]]
+src = "configs/qsfull"
+dst = "~/.config/qsfull"
+
+[[system_file]]
+src = "packs/qsfull/system/qs-helper"
+dst = "/usr/local/bin/qs-helper"
+mode = "0755"
+
+[[system_file]]
+src = "packs/qsfull/system/qs.policy"
+dst = "/usr/share/polkit-1/actions/org.dots.qs.policy"
+mode = "0644"
+
+[[system_file]]
+src = "packs/qsfull/system/qs-charge-limit.service"
+dst = "/etc/systemd/system/qs-charge-limit.service"
+when = ["battery-thresholds"]
+
+[[unit]]
+name = "qs-charge-limit.service"
+scope = "system"
+enable = true
+now = true
+when = ["battery-thresholds"]
+
+[[group]]
+name = "systemd-journal"
+
+[probes.battery-thresholds]
+check = "glob_exists"
+path = "/sys/class/power_supply/*/charge_control_end_threshold"
+
+[[replaces]]
+kind = "xdg_autostart"
+entry = "polkit-kde-authentication-agent-1.desktop"
+
+[[replaces]]
+kind = "config_line"
+file = "~/.config/hypr/hyprland.lua"
+contains = "polkit-kde-authentication-agent-1"
+hint = "remove the polkit-kde exec line; the bar provides the agent"
+
+[[doctor]]
+name = "policy-points-at-helper"
+check = "file_contains"
+path = "/usr/share/polkit-1/actions/org.dots.qs.policy"
+contains = "/usr/local/bin/qs-helper"
+doc = "README.md#troubleshooting"
+
+[[doctor]]
+name = "action-registered"
+check = "command"
+argv = ["pkaction", "--action-id", "org.dots.qs.manage"]
+hint = "polkit did not pick up the policy"
+
+[[doctor]]
+name = "kde-agent-gone"
+check = "process_absent"
+process = "polkit-kde-authentication-agent-1"
+severity = "warn"
+
+[[doctor]]
+name = "bar-running"
+check = "process_running"
+process = "qs"
+severity = "warn"
+hint = "start it with: qs"
+
+[target.debian-server]
+unsupported = "no Wayland session on servers"

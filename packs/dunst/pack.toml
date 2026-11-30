@@ -1,0 +1,10 @@
+schema = 1
+name = "dunst"
+description = "dunst notification daemon configuration"
+
+[packages]
+pacman = ["dunst"]
+
+[[link]]
+src = "configs/dunst"
+dst = "~/.config/dunst"

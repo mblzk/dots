@@ -1,0 +1,11 @@
+schema = 1
+name = "alpha"
+description = "Directory link with packages on both distros"
+
+[packages]
+pacman = ["alpha-pkg"]
+apt = ["alpha-deb"]
+
+[[link]]
+src = "configs/alpha"
+dst = "~/.config/alpha"

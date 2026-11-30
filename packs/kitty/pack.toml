@@ -1,0 +1,11 @@
+schema = 1
+name = "kitty"
+description = "kitty terminal configuration"
+
+[packages]
+pacman = ["kitty"]
+apt = ["kitty"]
+
+[[link]]
+src = "configs/kitty"
+dst = "~/.config/kitty"

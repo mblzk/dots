@@ -1,0 +1,6 @@
+schema = 1
+name = "gamma"
+description = "Arch only"
+
+[packages]
+pacman = ["gamma-pkg"]

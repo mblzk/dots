@@ -1,0 +1,9 @@
+[Unit]
+Description=Charge limit
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/qs-helper
+
+[Install]
+WantedBy=multi-user.target

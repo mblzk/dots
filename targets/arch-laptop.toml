@@ -1,0 +1,7 @@
+id = "arch-laptop"
+description = "Arch Linux laptop running the Hyprland desktop"
+inherits = "arch"
+
+[expect]
+os_id = ["arch"]
+probes = ["has-battery"]
