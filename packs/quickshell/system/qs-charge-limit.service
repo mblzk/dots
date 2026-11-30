@@ -7,6 +7,9 @@ ConditionPathExists=/etc/qs-charge-limit.conf
 [Service]
 Type=oneshot
 ExecStart=/usr/local/libexec/qs-charge-limit restore
+NoNewPrivileges=yes
+PrivateNetwork=yes
+ProtectHome=yes
 
 [Install]
 WantedBy=multi-user.target
