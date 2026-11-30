@@ -41,7 +41,8 @@ class PackageDb:
             fields = dict(
                 line.split(":", 1) for line in stanza.splitlines() if ":" in line and not line.startswith(" ")
             )
-            if fields.get("Status", "").strip() != "install ok installed":
+            # "want ok status": held packages ("hold ok installed") are installed too.
+            if fields.get("Status", "").split()[-1:] != ["installed"]:
                 continue
             names.add(fields.get("Package", "").strip().split(":")[0])
             for prov in fields.get("Provides", "").split(","):
