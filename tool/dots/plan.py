@@ -20,6 +20,7 @@ from .state import State
 from .target import Resolved
 
 CHANGE_OPS = "+~!-"
+UNIT_DIRS = ("/etc/systemd/", "/usr/local/lib/systemd/")
 # Membership in these is close to root; adding the user is allowed but always called out.
 PRIVILEGED_GROUPS = {"wheel", "sudo", "root", "adm", "disk", "docker", "lxd", "libvirt", "kvm"}
 AUTOSTART_HIDDEN = b"[Desktop Entry]\nHidden=true\n"
@@ -214,14 +215,35 @@ class Planner:
         except KeyError:
             return False
 
-    def unit(self, res: Resolved, name: str, scope: str, now: bool) -> Action:
+    def unit(self, res: Resolved, name: str, scope: str, now: bool, errors: list[str]) -> Action | None:
         aid = f"unit:{scope}:{name}"
         phase = "root" if scope == "system" else "user"
         label = f"enable {'--now ' if now else ''}{name} ({scope})"
         data = {"name": name, "scope": scope, "now": now}
         if unit_enabled(name, scope, self.ctx):
             return Action("=", "unit", res.name, aid, label, phase, self.state.item(res.name, aid) is None, data=data)
+        text = self.unit_text(res, name, scope)
+        if text is not None and "[Install]" not in (line.strip() for line in text.splitlines()):
+            errors.append(f"{res.name}: {name} has no [Install] section, so it cannot be enabled; set enable = false")
+            return None
         return Action("+", "unit", res.name, aid, label, phase, data=data)
+
+    def unit_text(self, res: Resolved, name: str, scope: str) -> str | None:
+        """The unit file as it will be after apply: the pack's own copy, else the installed one."""
+        for sf in res.system_files:
+            if sf.dst.startswith(UNIT_DIRS) and sf.dst.rsplit("/", 1)[1] == name:
+                return read_text(self.ctx.repo / sf.src)
+        dirs = (
+            [str(self.ctx.home / ".config/systemd/user"), "/etc/systemd/user", "/usr/lib/systemd/user"]
+            if scope == "user"
+            else ["/etc/systemd/system", "/usr/local/lib/systemd/system", "/usr/lib/systemd/system"]
+        )
+        for d in dirs:
+            path = Path(d) / name if d.startswith(str(self.ctx.home)) else self.ctx.on_root(f"{d}/{name}")
+            text = read_text(path)
+            if text is not None:
+                return text
+        return None
 
     def group(self, res: Resolved, name: str, errors: list[str]) -> Action | None:
         aid = f"group:{name}"
@@ -328,7 +350,7 @@ def build_plan(ctx: Ctx, target: Target, packs: list[Resolved], state: State, db
             if g.name in PRIVILEGED_GROUPS:
                 plan.warnings.append(f"{res.name}: adds you to the privileged group {g.name!r}")
         actions += [pl.system_file(res, sf, plan.stamp, plan.errors) for sf in res.system_files]
-        actions += [pl.unit(res, u.name, u.scope, u.now) for u in res.units if u.enable]
+        actions += [pl.unit(res, u.name, u.scope, u.now, plan.errors) for u in res.units if u.enable]
         for r in res.replaces:
             if r.kind in ("system_unit", "user_unit"):
                 actions.append(pl.unit_off(res, r.name, "system" if r.kind == "system_unit" else "user"))

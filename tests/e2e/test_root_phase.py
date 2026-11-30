@@ -183,6 +183,29 @@ class TestProbeGating(RootCase):
         self.assertEqual(self.sb.run("plan", "qsfull").code, 0)
 
 
+class TestSystemdUnits(RootCase):
+    def edit_pack(self, old: str, new: str) -> None:
+        p = self.sb.repo / "packs/qsfull/pack.toml"
+        text = p.read_text()
+        self.assertIn(old, text)
+        p.write_text(text.replace(old, new))
+
+    def test_daemon_reload_for_unit_files_under_usr_local(self) -> None:
+        self.thresholds(True)
+        self.edit_pack('dst = "/etc/systemd/system/qs-charge-limit.service"', 'dst = "/usr/local/lib/systemd/system/qs-charge-limit.service"')
+        self.edit_pack("enable = true\nnow = true", "enable = false\nnow = false")
+        script = self.sb.run("plan", "qsfull", "--show-root-script").out.split("root script:\n", 1)[1]
+        self.assertIn("systemctl daemon-reload", script)
+
+    def test_unit_without_install_section_cannot_be_enabled(self) -> None:
+        self.thresholds(True)
+        svc = self.sb.repo / "packs/qsfull/system/qs-charge-limit.service"
+        svc.write_text(svc.read_text().split("[Install]")[0])
+        res = self.sb.run("plan", "qsfull")
+        self.assertEqual(res.code, 1)
+        self.assertIn("qs-charge-limit.service has no [Install] section", res.out)
+
+
 class TestDebian(RootCase):
     def setUp(self) -> None:
         self.sb = Sandbox(self, os_id="debian", battery=False)

@@ -13,7 +13,7 @@ import sys
 
 from .model import ROOT_MANAGERS, SYSTEM_PATH, Ctx, DotsError, Target
 from .pkgmgr import install_argv, remove_argv, tool_name
-from .plan import Action
+from .plan import UNIT_DIRS, Action
 
 HELPERS = r"""set -euo pipefail
 umask 022
@@ -121,7 +121,7 @@ def build_script(actions: list[Action], ctx: Ctx, target: Target, *, sysupgrade:
 
     systemctl = None
     units = [a for a in acts if a.kind in ("unit", "unit-off")]
-    if units or any(a.kind == "file" and a.data["dst_rel"].startswith("/etc/systemd/") for a in acts):
+    if units or any(a.kind == "file" and a.data["dst_rel"].startswith(UNIT_DIRS) for a in acts):
         systemctl = need_tool(ctx, "systemctl")
 
     for a in acts:
