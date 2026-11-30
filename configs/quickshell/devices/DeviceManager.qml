@@ -22,6 +22,8 @@ FloatingWindow {
     }
 
     function status(d) {
+        if (d.runtime === "gone")
+            return ["gone", Theme.red];
         if (d.rfkill && d.rfkill.soft)
             return ["radio blocked", Theme.red];
         if (d.driver === "")
@@ -46,7 +48,18 @@ FloatingWindow {
         id: row
 
         required property var modelData
-        readonly property var d: modelData
+        // The row (modelData) is stable; live power state merges in without rebuilding it.
+        readonly property var d: Object.assign({}, modelData, Devices.status[modelData.key] ?? {
+                driver: "",
+                runtime: "gone",
+                control: "",
+                state: "",
+                active: 0,
+                suspended: 0,
+                wakeup: ""
+            }, {
+                rfkill: Devices.radios[modelData.key] ?? null
+            })
         readonly property bool expanded: root.openAddr === d.addr
         readonly property var st: root.status(d)
 

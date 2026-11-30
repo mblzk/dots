@@ -53,7 +53,7 @@ for m in btop htop top; do
 done
 
 # Root helpers count only when installed root-owned and not writable by anyone else.
-if command -v pkexec >/dev/null 2>&1; then
+if [ -x /usr/bin/pkexec ]; then
     for h in qs-charge-limit qs-devctl; do
         f=/usr/local/libexec/$h
         [ -x "$f" ] && [ "$(stat -c %u "$f")" = 0 ] && [ -z "$(find "$f" -perm /022)" ] && echo "helper|$h"

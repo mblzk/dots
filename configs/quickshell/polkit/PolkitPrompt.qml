@@ -13,6 +13,18 @@ Scope {
     id: root
 
     readonly property var flow: agent.flow
+    // Polkit names the account it wants (often root, not the user); show that, never $USER.
+    readonly property string identity: {
+        const i = flow?.selectedIdentity;
+        return i ? (i.displayName || i.name || String(i)) : "administrator";
+    }
+    // The screen is chosen when a request starts and kept until it ends.
+    property var pinnedScreen: null
+
+    onFlowChanged: {
+        password.text = "";
+        pinnedScreen = flow ? (Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]) : null;
+    }
 
     PolkitAgent {
         id: agent
@@ -21,7 +33,7 @@ Scope {
     PanelWindow {
         id: window
 
-        screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
+        screen: root.pinnedScreen ?? Quickshell.screens[0]
         visible: agent.isActive && root.flow !== null
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "quickshell-polkit"
@@ -40,6 +52,9 @@ Scope {
             if (visible)
                 password.forceActiveFocus();
         }
+
+        // Escape cancels even while the field is disabled (PAM delay, fingerprint wait).
+        contentItem.Keys.onEscapePressed: root.flow?.cancelAuthenticationRequest()
 
         function submit() {
             if (!root.flow)
@@ -105,7 +120,7 @@ Scope {
                         color: Theme.g45
                     }
                     Label {
-                        text: Quickshell.env("USER")
+                        text: root.identity
                         color: Theme.g90
                     }
                 }
@@ -131,6 +146,8 @@ Scope {
                         clip: true
                         onAccepted: window.submit()
                         Keys.onEscapePressed: root.flow?.cancelAuthenticationRequest()
+                        onEnabledChanged: if (enabled)
+                            forceActiveFocus()
 
                         Label {
                             visible: password.text === ""
