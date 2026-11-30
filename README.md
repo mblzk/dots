@@ -54,7 +54,8 @@ recorded on apply), `+` create, `~` update something dots owns, `!` replace
 something else (it is backed up first), `-` remove, `?` skipped (the note says why).
 
 Running from another checkout or worktree: `dots` refuses if the state belongs to
-a different checkout (otherwise every link would be moved). Pass
+a different checkout, or (before any state exists) if your links already point at
+the same paths in another checkout. Otherwise every link would be moved. Pass
 `--allow-repo-move` to relink deliberately. `--repo DIR` (or `DOTS_REPO`) takes
 link and file sources from DIR while reading the manifests from the checkout that
 contains the running `dots`. Use it to preview a worktree's manifests against the
@@ -172,6 +173,11 @@ unsupported there: naming it explicitly is an error, and via a collection it is 
 - Backups of things in your home: `~/.local/state/dotfiles/backups/<time>_<id>/`,
   with an `index.json`. Backups of system files: `/var/backups/dotfiles/<time>_<id>/`.
   dots never deletes backups. List them with `./dots list backups`.
+- `/var/lib/dotfiles/ledger/<path>` (root-owned) records the sha of every system file
+  dots installed. dots only removes a system file when this entry matches, so an
+  edited state.json cannot make root delete other files.
+- state.json is checked on every run; if it was edited into something dots would
+  never write, dots refuses to act until you restore it or move it away.
 - `./dots uninstall PACK` removes links and files only if they are still exactly
   what dots put there. It restores the recorded pre-dotfiles backup, keeps packages
   (unless `--remove-packages`, and then only those dots installed and no other
@@ -189,7 +195,7 @@ from `tests/bin` (`DOTS_BIN_DIR`). `dots` refuses `--root` other than `/` withou
 
 ## Migrating from install.sh
 
-`install.sh` and `config.json` are gone. Every old entry became a pack,
+`config.json` is gone, and `install.sh` is a stub that only points here. Every old entry became a pack,
 `archgraphical` is now `desktop`, the old `deps` collection (swayidle, slurp) is
 part of the `hyprland` pack together with its other runtime dependencies, and
 anyrun now installs `anyrun-git` from the AUR. On a machine set up by the old
