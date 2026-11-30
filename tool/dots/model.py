@@ -198,7 +198,7 @@ class Ctx:
         return shutil.which(name, path=SYSTEM_PATH)
 
     def child_env(self) -> dict[str, str]:
-        env = dict(os.environ)
+        env = {k: v for k, v in os.environ.items() if k not in ("BASH_ENV", "ENV")}
         if self.fake:
             env["DOTS_ROOT"] = str(self.root)
             env["HOME"] = str(self.home)

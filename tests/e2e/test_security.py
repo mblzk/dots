@@ -228,5 +228,29 @@ class TestSystemPath(unittest.TestCase):
             build_ctx(args, env, self.sb.repo)
 
 
+class TestRootEnvironment(unittest.TestCase):
+    """LOW: the root batch inherited BASH_ENV/ENV and the user's environment."""
+
+    def test_real_mode_runs_under_env_i(self) -> None:
+        sb = Sandbox(self)
+        ctx = Ctx(sb.repo, sb.repo, sb.home, Path("/"), sb.state, priv="/usr/bin/sudo")
+        argv = rootbatch.root_argv("true", ctx)
+        self.assertEqual(argv[:4], ["/usr/bin/sudo", "--", shutil.which("env", path=SYSTEM_PATH), "-i"])
+        self.assertIn(f"PATH={SYSTEM_PATH}", argv)
+
+    def test_bash_env_is_dropped(self) -> None:
+        sb = Sandbox(self)
+        marker = sb.tmp / "sourced"
+        rc = sb.tmp / "rc"
+        rc.write_text(f"touch {shlex.quote(str(marker))}\n")
+        saved = dict(os.environ)
+        os.environ["BASH_ENV"] = str(rc)
+        self.addCleanup(lambda: (os.environ.clear(), os.environ.update(saved)))
+        ctx = Ctx(sb.repo, sb.repo, sb.home, sb.root, sb.state, BIN)
+        self.assertNotIn("BASH_ENV", ctx.child_env())
+        rootbatch.run("true", ctx)
+        self.assertFalse(marker.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

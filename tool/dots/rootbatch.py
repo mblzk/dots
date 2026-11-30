@@ -11,7 +11,7 @@ import shlex
 import subprocess
 import sys
 
-from .model import ROOT_MANAGERS, Ctx, DotsError, Target
+from .model import ROOT_MANAGERS, SYSTEM_PATH, Ctx, DotsError, Target
 from .pkgmgr import install_argv, remove_argv, tool_name
 from .plan import Action
 
@@ -162,13 +162,19 @@ def build_script(actions: list[Action], ctx: Ctx, target: Target, *, sysupgrade:
     return "\n".join(lines) + "\n"
 
 
-def run(script: str, ctx: Ctx) -> tuple[int, set[str]]:
+def root_argv(script: str, ctx: Ctx) -> list[str]:
     if ctx.fake:
-        argv = ["bash", "-c", script, "dots-root"]
-    else:
-        if not ctx.priv:
-            raise DotsError("no sudo, run0 or doas found; use --user-only")
-        argv = [ctx.priv, "--", "bash", "-c", script, "dots-root"]
+        return ["bash", "-c", script, "dots-root"]
+    if not ctx.priv:
+        raise DotsError("no sudo, run0 or doas found; use --user-only")
+    env, bash = ctx.root_tool("env"), ctx.root_tool("bash")
+    if not env or not bash:
+        raise DotsError("env or bash not found on the system PATH")
+    return [ctx.priv, "--", env, "-i", f"PATH={SYSTEM_PATH}", "LANG=C", bash, "-c", script, "dots-root"]
+
+
+def run(script: str, ctx: Ctx) -> tuple[int, set[str]]:
+    argv = root_argv(script, ctx)
     done: set[str] = set()
     with subprocess.Popen(argv, stdout=subprocess.PIPE, text=True, env=ctx.child_env()) as proc:
         assert proc.stdout is not None
