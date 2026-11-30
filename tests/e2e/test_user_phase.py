@@ -73,6 +73,18 @@ class TestLinks(UserPhaseCase):
         self.alpha.symlink_to(alias / "configs/alpha")
         self.assertIn("= link ~/.config/alpha", self.sb.run("plan", "alpha").out)
 
+    def test_link_adopted_via_alias_is_removed_on_uninstall(self) -> None:
+        alias = self.sb.tmp / "alias"
+        alias.symlink_to(self.sb.repo)
+        self.alpha.parent.mkdir(parents=True)
+        self.alpha.symlink_to(alias / "configs/alpha")
+        self.apply()
+        self.assertEqual(self.state()["packs"]["alpha"]["items"]["link:~/.config/alpha"]["link"], str(alias / "configs/alpha"))
+        res = self.sb.run("uninstall", "beta", "alpha", "--yes")
+        self.assertEqual(res.code, 0, res.out + res.err)
+        self.assertNotIn("changed since install", res.out)
+        self.assertFalse(os.path.lexists(self.alpha))
+
 
 class TestBackups(UserPhaseCase):
     def test_bug3_backups_of_earlier_runs_survive(self) -> None:

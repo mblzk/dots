@@ -127,8 +127,8 @@ class Planner:
         if not info.exists:
             return Action("+", "link", res.name, aid, label, "user", data=data)
         if info.is_link and info.realpath == want:
-            adopt = rec is None or rec.get("target") != want
-            return Action("=", "link", res.name, aid, label, "user", adopt, data=data)
+            adopt = rec is None or rec.get("target") != want or rec.get("link") != info.link_target
+            return Action("=", "link", res.name, aid, label, "user", adopt, data={**data, "observed": info.link_target})
         if info.is_link and rec is not None and rec.get("link") == info.link_target:
             return Action("~", "link", res.name, aid, label, "user", note=f"was -> {info.link_target}", data=data)
         return Action("!", "link", res.name, aid, label, "user", note=f"back up existing {describe(info)}", data={**data, "backup": True})
@@ -395,7 +395,7 @@ def render(plan: Plan, *, full_diff: bool = False) -> str:
 def record_of(a: Action, origin: str, backup: str = "") -> dict[str, Any]:
     d = a.data
     if a.kind == "link":
-        rec = {"kind": "link", "dst": d["dst"], "link": d["src"], "target": d["target"]}
+        rec = {"kind": "link", "dst": d["dst"], "link": d.get("observed") or d["src"], "target": d["target"]}
     elif a.kind == "gen":
         rec = {"kind": "gen", "dst": d["dst"], "sha": d["sha"]}
     elif a.kind == "file":
