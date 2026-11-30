@@ -89,6 +89,13 @@ class TestNoExpansion(ManifestCase):
                 self.replace("alpha", '"alpha-pkg"', f'"{bad}"')
                 self.assertRejected("invalid value")
 
+    def test_trailing_newline_is_rejected(self) -> None:
+        self.replace("alpha", 'dst = "~/.config/alpha"', 'dst = "~/.config/alpha\\n"')
+        self.assertRejected("invalid path")
+        shutil.copy(FIXTURE / "packs/alpha/pack.toml", self.pack_toml("alpha"))
+        self.replace("alpha", '"alpha-pkg"', '"alpha-pkg\\n"')
+        self.assertRejected("invalid value")
+
     def test_tilde_only_as_prefix(self) -> None:
         self.replace("alpha", 'dst = "~/.config/alpha"', 'dst = "~root/.config/alpha"')
         self.assertRejected("'~/' is only allowed as a prefix")

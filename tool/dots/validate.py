@@ -91,7 +91,7 @@ class Fields:
         val = self.raw(key)
         if not isinstance(val, str):
             raise self.err(key, "expected a string")
-        if pattern is not None and not pattern.match(val):
+        if pattern is not None and not pattern.fullmatch(val):
             raise self.err(key, f"invalid value {val!r}")
         return val
 
@@ -106,7 +106,7 @@ class Fields:
         if not isinstance(val, list) or not all(isinstance(v, str) for v in val):
             raise self.err(key, "expected a list of strings")
         for v in val:
-            if pattern is not None and not pattern.match(v):
+            if pattern is not None and not pattern.fullmatch(v):
                 raise self.err(key, f"invalid value {v!r}")
         if len(set(val)) != len(val):
             raise self.err(key, "duplicate entries")
@@ -142,7 +142,7 @@ def read_toml(path: Path) -> dict[str, Any]:
 
 
 def path_problem(value: str, *, glob: bool = False) -> str | None:
-    if not (GLOB_RE if glob else PATH_RE).match(value):
+    if not (GLOB_RE if glob else PATH_RE).fullmatch(value):
         return f"invalid path {value!r} (allowed: {PATH_RE.pattern})"
     parts = value.split("/")
     if ".." in parts or "." in parts[1:] or "" in parts[1:-1] or value.endswith("/") and value != "/":
@@ -182,7 +182,7 @@ def parse_mode(f: Fields, key: str, default: Any = _MISSING) -> int | None:
     val = f.str(key, default)
     if val is None:
         return None
-    if not MODE_RE.match(val):
+    if not MODE_RE.fullmatch(val):
         raise f.err(key, f"mode must be an octal string like \"0644\", got {val!r}")
     return int(val, 8)
 
@@ -225,7 +225,7 @@ def parse_probes(f: Fields | None) -> dict[str, CheckSpec]:
     if f is None:
         return out
     for name in list(f.data):
-        if not NAME_RE.match(name):
+        if not NAME_RE.fullmatch(name):
             raise f.err(name, "invalid probe name")
         sub = Fields(f.raw(name), f"{f.where}.{name}")
         out[name] = parse_spec(sub, PROBE_CHECKS)
@@ -348,7 +348,7 @@ def parse_probe_values(f: Fields | None) -> dict[str, bool]:
         return {}
     out = {}
     for k in list(f.data):
-        if not NAME_RE.match(k):
+        if not NAME_RE.fullmatch(k):
             raise f.err(k, "invalid probe name")
         out[k] = f.bool(k, False)
     return out
@@ -391,7 +391,7 @@ def load_pack(pack_dir: Path, repo_root: Path) -> Pack:
     target_tbl = f.table("target")
     if target_tbl is not None:
         for tid in list(target_tbl.data):
-            if not NAME_RE.match(tid):
+            if not NAME_RE.fullmatch(tid):
                 raise target_tbl.err(tid, "invalid target id")
             overrides[tid] = parse_override(Fields(target_tbl.raw(tid), f"{f.where}: target.{tid}"), repo_root)
     pack = Pack(
@@ -427,7 +427,7 @@ def load_collections(path: Path) -> dict[str, Collection]:
     if tbl is None:
         return out
     for name in list(tbl.data):
-        if not NAME_RE.match(name):
+        if not NAME_RE.fullmatch(name):
             raise tbl.err(name, "invalid collection name")
         f = Fields(tbl.raw(name), f"{path.name}: collections.{name}")
         out[name] = Collection(name, f.str("description", ""), f.strlist("include", NAME_RE), f.strlist("packs", NAME_RE))
