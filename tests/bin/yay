@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Fake AUR helper: same database as the pacman stub.
+. "$(dirname "$0")/_stub.sh"
+db="$DOTS_ROOT/var/lib/pacman/local"
+mode="" after=0 pkgs=()
+for a in "$@"; do
+    if ((after)); then pkgs+=("$a"); continue; fi
+    case $a in
+        --) after=1 ;;
+        -S | -Syu) mode=install ;;
+        -R*) mode=remove ;;
+        -*) ;;
+        *) pkgs+=("$a") ;;
+    esac
+done
+for p in "${pkgs[@]}"; do
+    case $mode in
+        install)
+            if [[ ! -d "$db/$p-1-1" ]]; then
+                mkdir -p "$db/$p-1-1"
+                printf '%%NAME%%\n%s\n\n%%VERSION%%\n1-1\n' "$p" >"$db/$p-1-1/desc"
+            fi ;;
+        remove) rm -rf "$db/$p-1-1" ;;
+    esac
+done

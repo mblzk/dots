@@ -1,0 +1,9 @@
+id = "debian-server"
+description = "Debian server"
+inherits = "debian"
+
+[expect]
+os_id = ["debian"]
+
+[probe_values]
+has-battery = false

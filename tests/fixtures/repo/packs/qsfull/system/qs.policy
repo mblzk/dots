@@ -1,0 +1,5 @@
+<policyconfig>
+  <action id="org.dots.qs.manage">
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/bin/qs-helper</annotate>
+  </action>
+</policyconfig>

@@ -1,0 +1,7 @@
+schema = 1
+name = "zonly"
+description = "Install only"
+
+[packages]
+pacman = ["zonly-pkg"]
+apt = ["zonly-pkg"]

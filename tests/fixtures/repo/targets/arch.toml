@@ -1,0 +1,6 @@
+id = "arch"
+description = "Arch Linux"
+abstract = true
+managers = ["pacman", "aur"]
+aur_helper = "yay"
+default_collection = "all"

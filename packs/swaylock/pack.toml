@@ -1,0 +1,10 @@
+schema = 1
+name = "swaylock"
+description = "swaylock screen locker configuration"
+
+[packages]
+pacman = ["swaylock"]
+
+[[link]]
+src = "configs/swaylock"
+dst = "~/.config/swaylock"

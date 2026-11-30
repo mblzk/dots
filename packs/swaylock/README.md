@@ -1,0 +1,15 @@
+# swaylock
+
+## What & why
+The screen locker used by the lock binding, the lid switch and swayidle
+before suspend. Config in `configs/swaylock/swaylock.conf`.
+
+## System changes
+- Package: `swaylock` (pacman).
+- Symlink `~/.config/swaylock` -> `configs/swaylock`.
+
+## Manual steps
+None.
+
+## Troubleshooting
+Test with `swaylock -C ~/.config/swaylock/swaylock.conf` from a terminal.

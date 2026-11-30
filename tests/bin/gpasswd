@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Fake gpasswd: -a/-d USER GROUP edit the member list in $DOTS_ROOT/etc/group.
+. "$(dirname "$0")/_stub.sh"
+op=$1 user=$2 group=$3
+f="$DOTS_ROOT/etc/group"
+grep -q "^$group:" "$f" || { echo "gpasswd: group '$group' does not exist" >&2; exit 3; }
+awk -F: -v OFS=: -v g="$group" -v u="$user" -v op="$op" '
+$1 == g {
+    n = split($4, m, ","); out = ""; found = 0
+    for (i = 1; i <= n; i++) {
+        if (m[i] == "") continue
+        if (m[i] == u) { found = 1; if (op == "-d") continue }
+        out = out (out == "" ? "" : ",") m[i]
+    }
+    if (op == "-a" && !found) out = out (out == "" ? "" : ",") u
+    $4 = out
+}
+{ print }' "$f" >"$f.new" && mv "$f.new" "$f"

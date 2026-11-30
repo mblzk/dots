@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Fake systemctl: enable/disable maintain *.wants symlinks below the fake root or $HOME.
+. "$(dirname "$0")/_stub.sh"
+user=0 now=0 args=()
+for a in "$@"; do
+    case $a in
+        --user) user=1 ;;
+        --now) now=1 ;;
+        --) ;;
+        *) args+=("$a") ;;
+    esac
+done
+if ((user)); then wants="$HOME/.config/systemd/user/default.target.wants"; else wants="$DOTS_ROOT/etc/systemd/system/multi-user.target.wants"; fi
+verb=${args[0]:-}
+for u in "${args[@]:1}"; do
+    case $verb in
+        enable) mkdir -p "$wants"; ln -sfn "/usr/lib/systemd/system/$u" "$wants/$u" ;;
+        disable) rm -f "$wants/$u" ;;
+        is-enabled | is-active) [[ -L "$wants/$u" ]] || exit 3 ;;
+    esac
+done
+: "$now"
