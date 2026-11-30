@@ -47,16 +47,20 @@ class TestArchLaptop(unittest.TestCase):
         for pkg in all_arch_packages():
             self.sb.install_pkg(pkg)
         res = self.sb.run("plan")
-        self.assertEqual(res.code, 0, res.out)
+        # Packs may declare things a configured machine lacks (system files, units,
+        # groups); those are creates. Nothing existing may be replaced or removed.
+        self.assertIn(res.code, (0, 2), res.out)
         self.assertIn("0 to replace", res.out)
+        self.assertIn("0 to remove", res.out)
         for name in CONFIG_LINKS:
             self.assertIn(f"= link ~/.config/{name} -> configs/{name}  (adopt)", res.out)
         self.assertEqual(self.sb.run("apply", "--yes").code, 0)
         res = self.sb.run("plan")
         self.assertEqual(res.code, 0)
         self.assertIn("0 to adopt", res.out)
+        before = len(self.sb.calls())
         self.assertIn("nothing to do", self.sb.run("apply", "--yes").out)
-        self.assertEqual(self.sb.calls(), [])
+        self.assertEqual(self.sb.calls()[before:], [], "a clean second apply runs nothing")
 
     def test_repo_override_evaluates_links_against_another_checkout(self) -> None:
         main = self.sb.tmp / "main-checkout"

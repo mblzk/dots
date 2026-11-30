@@ -1,6 +1,11 @@
 schema = 1
 name = "quickshell"
-description = "Quickshell status bar, popups and power widget"
+description = "Quickshell bar, observatory, device manager and polkit agent"
+requires = ["hyprland"]
+notes = [
+    "log out and back in: Quickshell becomes the polkit agent and the systemd-journal group applies",
+    "if the bar keeps crashing at start: systemctl --user reset-failed quickshell; journalctl --user -u quickshell",
+]
 
 [packages]
 pacman = ["quickshell", "ttf-ibm-plex"]
@@ -8,3 +13,86 @@ pacman = ["quickshell", "ttf-ibm-plex"]
 [[link]]
 src = "configs/quickshell"
 dst = "~/.config/quickshell"
+
+[[link]]
+src = "configs/systemd-user/quickshell.service"
+dst = "~/.config/systemd/user/quickshell.service"
+
+[[unit]]
+name = "quickshell.service"
+scope = "user"
+enable = true
+
+# Root helpers: copied root-owned, never linked into the repository.
+[[system_file]]
+src = "packs/quickshell/system/qs-devctl"
+dst = "/usr/local/libexec/qs-devctl"
+mode = "0755"
+
+[[system_file]]
+src = "packs/quickshell/system/qs-charge-limit"
+dst = "/usr/local/libexec/qs-charge-limit"
+mode = "0755"
+when = ["battery-thresholds"]
+
+[[system_file]]
+src = "packs/quickshell/system/org.dotfiles.qs.policy"
+dst = "/usr/share/polkit-1/actions/org.dotfiles.qs.policy"
+mode = "0644"
+
+[[system_file]]
+src = "packs/quickshell/system/qs-charge-limit.service"
+dst = "/etc/systemd/system/qs-charge-limit.service"
+mode = "0644"
+when = ["battery-thresholds"]
+
+[[unit]]
+name = "qs-charge-limit.service"
+scope = "system"
+enable = true
+when = ["battery-thresholds"]
+
+# The journal panel reads system and kernel logs, not just the user journal.
+[[group]]
+name = "systemd-journal"
+
+[probes.battery-thresholds]
+check = "glob_exists"
+path = "/sys/class/power_supply/*/charge_control_end_threshold"
+
+[[replaces]]
+kind = "xdg_autostart"
+entry = "polkit-kde-authentication-agent-1.desktop"
+
+[[replaces]]
+kind = "config_line"
+file = "~/.config/hypr/hyprland.lua"
+contains = "polkit-kde-authentication-agent-1"
+hint = "remove the polkit-kde exec line; Quickshell is the polkit agent"
+
+[[doctor]]
+name = "policy-points-at-helpers"
+check = "file_contains"
+path = "/usr/share/polkit-1/actions/org.dotfiles.qs.policy"
+contains = "/usr/local/libexec/qs-devctl"
+doc = "README.md#troubleshooting"
+
+[[doctor]]
+name = "devctl-action-registered"
+check = "command"
+argv = ["pkaction", "--action-id", "org.dotfiles.qs.devctl"]
+hint = "polkit did not pick up the policy; check /usr/share/polkit-1/actions"
+
+[[doctor]]
+name = "kde-agent-gone"
+check = "process_absent"
+process = "polkit-kde-authentication-agent-1"
+severity = "warn"
+hint = "log out and back in so Quickshell can register as the polkit agent"
+
+[[doctor]]
+name = "bar-running"
+check = "process_running"
+process = "qs"
+severity = "warn"
+hint = "systemctl --user start quickshell"

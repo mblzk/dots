@@ -105,9 +105,10 @@ Packages: pacman: neovim; apt: neovim
 
 ### quickshell
 
-Quickshell status bar, popups and power widget
+Quickshell bar, observatory, device manager and polkit agent
 
 Docs: [packs/quickshell/README.md](../packs/quickshell/README.md)
+Requires: hyprland
 
 | Target | Supported | Packages |
 |---|---|---|
@@ -117,6 +118,23 @@ Docs: [packs/quickshell/README.md](../packs/quickshell/README.md)
 Packages: pacman: quickshell, ttf-ibm-plex
 
 - link `configs/quickshell` → `~/.config/quickshell`
+- link `configs/systemd-user/quickshell.service` → `~/.config/systemd/user/quickshell.service`
+- system file `packs/quickshell/system/qs-devctl` → `/usr/local/libexec/qs-devctl` (0755 root:root)
+- system file `packs/quickshell/system/qs-charge-limit` → `/usr/local/libexec/qs-charge-limit` (0755 root:root) (when battery-thresholds)
+- system file `packs/quickshell/system/org.dotfiles.qs.policy` → `/usr/share/polkit-1/actions/org.dotfiles.qs.policy` (0644 root:root)
+- system file `packs/quickshell/system/qs-charge-limit.service` → `/etc/systemd/system/qs-charge-limit.service` (0644 root:root) (when battery-thresholds)
+- unit `quickshell.service` (user, enable)
+- unit `qs-charge-limit.service` (system, enable) (when battery-thresholds)
+- user joins group `systemd-journal` (after re-login)
+- replaces xdg_autostart `polkit-kde-authentication-agent-1.desktop` (warn)
+- replaces config_line `~/.config/hypr/hyprland.lua` containing `polkit-kde-authentication-agent-1` (error)
+- probe `battery-thresholds`: glob_exists `/sys/class/power_supply/*/charge_control_end_threshold`
+- doctor `policy-points-at-helpers` (error): file_contains `/usr/share/polkit-1/actions/org.dotfiles.qs.policy` contains `/usr/local/libexec/qs-devctl`
+- doctor `devctl-action-registered` (error): command `pkaction --action-id org.dotfiles.qs.devctl` — polkit did not pick up the policy; check /usr/share/polkit-1/actions
+- doctor `kde-agent-gone` (warn): process_absent `polkit-kde-authentication-agent-1` — log out and back in so Quickshell can register as the polkit agent
+- doctor `bar-running` (warn): process_running `qs` — systemctl --user start quickshell
+- note: log out and back in: Quickshell becomes the polkit agent and the systemd-journal group applies
+- note: if the bar keeps crashing at start: systemctl --user reset-failed quickshell; journalctl --user -u quickshell
 
 ### ranger
 
