@@ -3,6 +3,7 @@ import os
 import shutil
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tests.helpers import Sandbox, snapshot
 
@@ -130,6 +131,21 @@ class TestBackups(UserPhaseCase):
         self.apply()
         backup = self.backups()[0]["backup"]
         self.assertEqual(os.stat(os.path.join(backup, "a.conf")).st_mtime_ns, 1_000_000_000)
+
+
+class TestFailedCreation(UserPhaseCase):
+    def test_backup_is_in_state_even_if_creating_the_link_fails(self) -> None:
+        conf = self.sb.home / ".beta.conf"
+        conf.write_text("original\n")
+        with mock.patch("dots.userexec.symlink_atomic", side_effect=OSError("disk full")):
+            res = self.sb.run("apply", "alpha", "beta", "--user-only", "--yes")
+        self.assertEqual(res.code, 1)
+        self.assertFalse(os.path.lexists(conf))
+        rec = self.state()["packs"]["beta"]["items"]["link:~/.beta.conf"]
+        self.assertTrue(Path(rec["backup"]).is_file())
+        res = self.sb.run("uninstall", "beta", "--yes")
+        self.assertEqual(res.code, 0, res.out + res.err)
+        self.assertEqual(conf.read_text(), "original\n")
 
 
 class TestRefusals(UserPhaseCase):

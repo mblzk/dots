@@ -153,6 +153,9 @@ def apply_user_action(a: Action, ctx: Ctx, state: State, backups: Backups, say: 
         assert dst is not None
         if d.get("backup"):
             backup = str(backups.stash(dst, a.id))
+            # Record the backup before creating anything, so uninstall can restore it if creation fails.
+            state.record(a.pack, a.id, record_of(a, "replaced", backup))
+            state.save()
         dst.parent.mkdir(parents=True, exist_ok=True)
         if a.kind == "link":
             symlink_atomic(d["src"], dst)
@@ -171,6 +174,9 @@ def undo_user_action(a: Action, ctx: Ctx, backups: Backups, say: Say) -> None:
         dst = Path(d["dst"])
         if d.get("stash"):
             backups.stash(dst, a.id)
+        elif d.get("absent"):
+            if os.path.lexists(dst):
+                raise DotsError(f"{dst} appeared since the plan; left alone")
         else:
             if a.kind == "link":
                 current = os.readlink(dst) if dst.is_symlink() else None

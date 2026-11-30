@@ -255,6 +255,8 @@ class Planner:
             info = inspect(dst)
             label = f"link {ctx.display(dst)}"
             if not info.exists:
+                if restore:
+                    return Action("-", kind, pack, aid, label, "user", note=self.restore_note(restore), data={**data, "absent": True})
                 return Action("?", kind, pack, aid, label, "user", note="already gone", data=data)
             if info.is_link and info.link_target == rec.get("link"):
                 return Action("-", kind, pack, aid, label, "user", note=self.restore_note(restore), data=data)
@@ -272,6 +274,8 @@ class Planner:
                 if self.ledger_sha(rec["dst_rel"]) is None:
                     return Action("?", kind, pack, aid, label, phase, note="dots has no root ledger entry for it; left alone", data=data)
             if not info.exists:
+                if restore and kind == "gen":
+                    return Action("-", kind, pack, aid, label, phase, note=self.restore_note(restore), data={**data, "absent": True})
                 return Action("?", kind, pack, aid, label, phase, note="already gone", data=data)
             installed_sha = self.ledger_sha(rec["dst_rel"]) if kind == "file" else rec.get("sha")
             if info.sha == rec.get("sha") == installed_sha:
