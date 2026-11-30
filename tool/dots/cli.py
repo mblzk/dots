@@ -13,7 +13,7 @@ from .model import Ctx, DotsError, Repo, Target
 from .pkgmgr import PackageDb
 from .plan import Plan, build_plan, build_uninstall, origin_for, record_of, render
 from .probes import Prober
-from .state import State, locked
+from .state import State, locked, validate_state
 from .target import Resolved, Selection, detect, get_target, resolve_selection, select
 from .userexec import list_backups, record_adoptions, run_aur_phase, run_user_phase
 from .validate import expand_collection, load_repo
@@ -114,7 +114,7 @@ def cmd_list(repo: Repo, ctx: Ctx, args: argparse.Namespace) -> int:
             parent = f" <- {t.inherits}" if t.inherits else ""
             print(f"{t.id}{flag}{parent}: {t.description}")
     elif args.what == "installed":
-        st = State.load(ctx.state_dir)
+        st = load_state(ctx)
         if not st.packs:
             print("nothing installed (no state)")
         for name in st.packs:
@@ -157,6 +157,12 @@ def main(argv: list[str], *, manifest_root: Path | None = None, environ: Mapping
     except KeyboardInterrupt:
         print("dots: interrupted", file=sys.stderr)
         return 130
+
+
+def load_state(ctx: Ctx) -> State:
+    state = State.load(ctx.state_dir)
+    validate_state(state, ctx)
+    return state
 
 
 def say(msg: str) -> None:
@@ -216,7 +222,7 @@ def prepare(repo: Repo, ctx: Ctx, args: argparse.Namespace, state: State, *, gua
 
 
 def cmd_plan(repo: Repo, ctx: Ctx, args: argparse.Namespace) -> int:
-    state = State.load(ctx.state_dir)
+    state = load_state(ctx)
     sess = prepare(repo, ctx, args, state)
     plan = sess.plan
     say(sess.header)
@@ -259,7 +265,7 @@ def confirm(args: argparse.Namespace, question: str) -> None:
 
 def cmd_apply(repo: Repo, ctx: Ctx, args: argparse.Namespace) -> int:
     with locked(ctx.state_dir):
-        state = State.load(ctx.state_dir)
+        state = load_state(ctx)
         sess = prepare(repo, ctx, args, state)
         plan = sess.plan
         skip_actions(plan, args)
@@ -302,7 +308,7 @@ def post_doctor(repo: Repo, ctx: Ctx, args: argparse.Namespace, state: State) ->
 
 
 def cmd_doctor(repo: Repo, ctx: Ctx, args: argparse.Namespace) -> int:
-    state = State.load(ctx.state_dir)
+    state = load_state(ctx)
     sess = prepare(repo, ctx, args, state, guard=False)
     say(sess.header)
     results = doctor.run(sess.plan, sess.prober, state, PackageDb(ctx))
@@ -315,7 +321,7 @@ def cmd_doctor(repo: Repo, ctx: Ctx, args: argparse.Namespace) -> int:
 
 def cmd_uninstall(repo: Repo, ctx: Ctx, args: argparse.Namespace) -> int:
     with locked(ctx.state_dir):
-        state = State.load(ctx.state_dir)
+        state = load_state(ctx)
         unknown = [p for p in args.packs if p not in state.packs]
         if unknown:
             raise DotsError(f"not installed: {', '.join(unknown)} (see: dots list installed)")

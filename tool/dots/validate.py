@@ -141,14 +141,21 @@ def read_toml(path: Path) -> dict[str, Any]:
         raise ManifestError(f"{path}: {exc.strerror}") from None
 
 
-def check_path(f: Fields, key: str, value: str, *, glob: bool = False) -> str:
+def path_problem(value: str, *, glob: bool = False) -> str | None:
     if not (GLOB_RE if glob else PATH_RE).match(value):
-        raise f.err(key, f"invalid path {value!r} (allowed: {PATH_RE.pattern})")
+        return f"invalid path {value!r} (allowed: {PATH_RE.pattern})"
     parts = value.split("/")
     if ".." in parts or "." in parts[1:] or "" in parts[1:-1] or value.endswith("/") and value != "/":
-        raise f.err(key, f"path {value!r} must be normalised (no '.', '..', '//', trailing '/')")
+        return f"path {value!r} must be normalised (no '.', '..', '//', trailing '/')"
     if "~" in value[1:] or (value.startswith("~") and not value.startswith("~/")):
-        raise f.err(key, "'~/' is only allowed as a prefix")
+        return "'~/' is only allowed as a prefix"
+    return None
+
+
+def check_path(f: Fields, key: str, value: str, *, glob: bool = False) -> str:
+    problem = path_problem(value, glob=glob)
+    if problem:
+        raise f.err(key, problem)
     return value
 
 
