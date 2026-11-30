@@ -32,6 +32,18 @@ class TestOsRelease(unittest.TestCase):
         self.assertEqual(os_ids(ctx), ["ubuntu", "debian"])
         self.assertEqual(detect(repo, prober).id, "debian-server")
 
+    def test_pinned_probe_values_do_not_affect_detection(self) -> None:
+        sb = Sandbox(self)
+        (sb.repo / "targets/arch-desktop.toml").write_text(
+            'id = "arch-desktop"\ninherits = "arch"\n\n[expect]\nos_id = ["arch"]\nprobes = ["!has-battery"]\n\n'
+            "[probe_values]\nhas-battery = false\n"
+        )
+        repo, ctx, prober = make(sb)
+        self.assertEqual(detect(repo, prober).id, "arch-laptop")
+        (sb.root / "sys/class/power_supply/BAT0").rmdir()
+        repo, ctx, prober = make(sb)
+        self.assertEqual(detect(repo, prober).id, "arch-desktop")
+
     def test_detection_needs_exactly_one_match(self) -> None:
         sb = Sandbox(self, battery=False)
         repo, ctx, prober = make(sb)

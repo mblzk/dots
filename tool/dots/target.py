@@ -48,7 +48,8 @@ def detect(repo: Repo, prober: Prober) -> Target:
             continue
         if not ids & set(t.expect_os):
             continue
-        if prober.holds(t.expect_probes, t):
+        # Real probe results only: probe_values pins describe the target, they must not fake a match.
+        if prober.holds(t.expect_probes, None):
             matches.append(t)
     if len(matches) != 1:
         found = ", ".join(sorted(m.id for m in matches)) or "none"
