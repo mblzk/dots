@@ -67,6 +67,17 @@ def new_stamp() -> str:
     return time.strftime("%Y%m%dT%H%M%S") + "_" + secrets.token_hex(3)
 
 
+def other_checkout(realpath: str | None, src_rel: str, repo: Path) -> str | None:
+    """The root of another checkout if realpath is the same src_rel below a different directory."""
+    if not realpath:
+        return None
+    parts, tail = Path(realpath).parts, Path(src_rel).parts
+    if len(parts) <= len(tail) or parts[-len(tail):] != tail:
+        return None
+    root = Path(*parts[: -len(tail)])
+    return str(root) if root != Path(os.path.realpath(repo)) and root.is_dir() else None
+
+
 def describe(info: Any) -> str:
     if info.is_link:
         return f"symlink -> {info.link_target}"
@@ -131,7 +142,11 @@ class Planner:
             return Action("=", "link", res.name, aid, label, "user", adopt, data={**data, "observed": info.link_target})
         if info.is_link and rec is not None and rec.get("link") == info.link_target:
             return Action("~", "link", res.name, aid, label, "user", note=f"was -> {info.link_target}", data=data)
-        return Action("!", "link", res.name, aid, label, "user", note=f"back up existing {describe(info)}", data={**data, "backup": True})
+        data = {**data, "backup": True}
+        other = other_checkout(info.realpath, src_rel, ctx.repo) if info.is_link else None
+        if other:
+            data["other_checkout"] = other
+        return Action("!", "link", res.name, aid, label, "user", note=f"back up existing {describe(info)}", data=data)
 
     def generated(self, res: Resolved, dst_rel: str, content: bytes, errors: list[str]) -> Action | None:
         aid = f"gen:{dst_rel}"

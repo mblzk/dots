@@ -68,7 +68,9 @@ class TestArchLaptop(unittest.TestCase):
             self.assertIn(f"= link ~/.config/{name} -> configs/{name}  (adopt)", res.out)
         self.assertFalse(self.sb.state.exists())
         res = self.sb.run("plan")
-        self.assertIn("! link ~/.config/nvim -> configs/nvim", res.out, "without --repo they point elsewhere")
+        self.assertEqual(res.code, 1, "without --repo the links point into another checkout")
+        self.assertIn(f"your links point into another checkout ({main})", res.err)
+        self.assertFalse(self.sb.state.exists())
 
 
 class TestDebianServer(unittest.TestCase):

@@ -177,6 +177,28 @@ class TestRepoGuard(UserPhaseCase):
         self.assertEqual(self.state()["repo_root"], str(other))
 
 
+class TestRepoGuardWithoutState(UserPhaseCase):
+    def test_links_into_another_checkout_are_not_moved(self) -> None:
+        other = self.sb.tmp / "worktree"
+        shutil.copytree(self.sb.repo, other, symlinks=True)
+        self.alpha.parent.mkdir(parents=True)
+        self.alpha.symlink_to(other / "configs/alpha")
+        for argv in (("plan", "alpha"), ("apply", "alpha", "--user-only", "--yes")):
+            res = self.sb.run(*argv)
+            self.assertEqual(res.code, 1, res.out)
+            self.assertIn(f"your links point into another checkout ({other})", res.err)
+        self.assertEqual(os.readlink(self.alpha), str(other / "configs/alpha"))
+        self.assertFalse((self.sb.state / "state.json").exists())
+        res = self.sb.run("apply", "alpha", "--user-only", "--yes", "--allow-repo-move")
+        self.assertEqual(res.code, 0, res.out + res.err)
+        self.assertEqual(os.readlink(self.alpha), str(self.src))
+
+    def test_unrelated_foreign_link_is_still_just_replaced(self) -> None:
+        self.alpha.parent.mkdir(parents=True)
+        self.alpha.symlink_to(self.sb.tmp)
+        self.assertEqual(self.sb.run("plan", "alpha").code, 2)
+
+
 class TestStale(UserPhaseCase):
     def test_dropped_link_is_removed_and_backup_restored(self) -> None:
         (self.sb.home / ".beta.conf").write_text("original\n")

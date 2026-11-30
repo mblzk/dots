@@ -216,6 +216,13 @@ def prepare(repo: Repo, ctx: Ctx, args: argparse.Namespace, state: State, *, gua
     sel, how_s = pick_selection(repo, state, target, getattr(args, "packs", []), getattr(args, "collection", []))
     resolved, warnings = resolve_selection(repo, sel, target, prober)
     plan = build_plan(ctx, target, resolved, state, PackageDb(ctx))
+    if guard and not state.repo_root and not getattr(args, "allow_repo_move", False):
+        others = sorted({a.data["other_checkout"] for a in plan.actions if a.data.get("other_checkout")})
+        if others:
+            raise DotsError(
+                f"your links point into another checkout ({', '.join(others)}), not {ctx.repo}. "
+                f"Run dots from there (or pass --repo {others[0]}), or pass --allow-repo-move to relink them here."
+            )
     plan.warnings = warnings + plan.warnings
     header = (
         f"target: {target.id} ({how_t})\n"
