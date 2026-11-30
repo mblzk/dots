@@ -174,8 +174,9 @@ unsupported there: naming it explicitly is an error, and via a collection it is 
   with an `index.json`. Backups of system files: `/var/backups/dotfiles/<time>_<id>/`.
   dots never deletes backups. List them with `./dots list backups`.
 - `/var/lib/dotfiles/ledger/<path>` (root-owned) records the sha of every system file
-  dots installed. dots only removes a system file when this entry matches, so an
-  edited state.json cannot make root delete other files.
+  dots installed and the first backup root made of it; `/var/lib/dotfiles/ledger-units/`
+  marks the system units dots enabled. Root only removes, restores or disables what
+  these entries vouch for, so an edited state.json cannot make root touch anything else.
 - state.json is checked on every run; if it was edited into something dots would
   never write, dots refuses to act until you restore it or move it away.
 - `./dots uninstall PACK` removes links and files only if they are still exactly
