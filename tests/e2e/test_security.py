@@ -308,16 +308,19 @@ class TestRound2(unittest.TestCase):
         policy.write_text("drifted\n")
         self.apply("qsfull")
         backups = sorted((self.sb.root / "var/backups/dotfiles").glob(f"*/{self.POLICY}"))
-        self.assertEqual([b.read_text() for b in backups], ["vendor\n", "drifted\n"])
+        # Two runs in the same second sort by random suffix: pick each backup by content.
+        self.assertEqual(sorted(b.read_text() for b in backups), ["drifted\n", "vendor\n"])
+        original = next(b for b in backups if b.read_text() == "vendor\n")
+        later = next(b for b in backups if b.read_text() == "drifted\n")
         data = json.loads(self.path.read_text())
         rec = data["packs"]["qsfull"]["items"][f"file:/{self.POLICY}"]
-        self.assertEqual(rec["backup"], str(backups[0]))
-        rec["backup"] = str(backups[1])
+        self.assertEqual(rec["backup"], str(original))
+        rec["backup"] = str(later)
         self.path.write_text(json.dumps(data))
         res = self.sb.run("uninstall", "qsfull", "--yes")
         self.assertIn("is not the one root made; not restoring it", res.out)
         self.assertNotEqual(policy.read_text() if policy.exists() else "", "drifted\n")
-        self.assertEqual(backups[1].read_text(), "drifted\n")
+        self.assertEqual(later.read_text(), "drifted\n")
 
     def test_recorded_backup_is_restored(self) -> None:
         policy = self.sb.root / self.POLICY
