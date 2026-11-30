@@ -76,6 +76,13 @@ class TestGroups(unittest.TestCase):
         self.assertEqual(self.sb.run("apply", "qsfull", "--yes").code, 1)
         self.assertEqual(self.sb.calls(), [])
 
+    def test_privileged_group_is_called_out(self) -> None:
+        p = self.sb.repo / "packs/qsfull/pack.toml"
+        p.write_text(p.read_text().replace('name = "systemd-journal"', 'name = "wheel"'))
+        res = self.sb.run("plan", "qsfull")
+        self.assertIn("warning: qsfull: adds you to the privileged group 'wheel'", res.out)
+        self.assertNotIn("privileged group", Sandbox(self).run("plan", "qsfull").out)
+
     def test_doctor_reports_lost_membership(self) -> None:
         self.apply("qsfull")
         self.group_file.write_text("root:x:0:\nsystemd-journal:x:190:\n")

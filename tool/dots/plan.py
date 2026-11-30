@@ -20,6 +20,8 @@ from .state import State
 from .target import Resolved
 
 CHANGE_OPS = "+~!-"
+# Membership in these is close to root; adding the user is allowed but always called out.
+PRIVILEGED_GROUPS = {"wheel", "sudo", "root", "adm", "disk", "docker", "lxd", "libvirt", "kvm"}
 AUTOSTART_HIDDEN = b"[Desktop Entry]\nHidden=true\n"
 OP_WORDS = {"+": "create", "~": "update", "!": "replace", "-": "remove"}
 
@@ -303,6 +305,9 @@ def build_plan(ctx: Ctx, target: Target, packs: list[Resolved], state: State, db
         actions: list[Action | None] = []
         actions += [pl.package(res, m, n) for m, n in res.packages]
         actions += [pl.group(res, g.name, plan.errors) for g in res.groups]
+        for g in res.groups:
+            if g.name in PRIVILEGED_GROUPS:
+                plan.warnings.append(f"{res.name}: adds you to the privileged group {g.name!r}")
         actions += [pl.system_file(res, sf, plan.stamp, plan.errors) for sf in res.system_files]
         actions += [pl.unit(res, u.name, u.scope, u.now) for u in res.units if u.enable]
         for r in res.replaces:
