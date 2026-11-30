@@ -47,24 +47,37 @@ dots_put() {
         install -m "$mode" -- "$copy" "$tmp"
     fi
     mv -fT -- "$tmp" "$dst"
-    # Root-owned record that dots installed this content; removal requires it.
+    # Root-owned record of what dots installed and of the first (pre-dotfiles) backup;
+    # removal and restore trust only this, never state.json.
+    local first_bak=""
+    if dots_owned "$ledger"; then first_bak=$(sed -n 2p -- "$ledger"); fi
+    [ -n "$first_bak" ] || first_bak=$bak
     mkdir -p -- "${ledger%/*}"
-    printf '%s\n' "$src_sha" >"$ledger.dots-new"
+    printf '%s\n%s\n' "$src_sha" "$first_bak" >"$ledger.dots-new"
     mv -fT -- "$ledger.dots-new" "$ledger"
     echo "DOTS-OK $id"
 }
+dots_mark() {
+    mkdir -p -- "${1%/*}"
+    printf 'dots\n' >"$1.dots-new"
+    mv -fT -- "$1.dots-new" "$1"
+}
+dots_require() { dots_owned "$2" || dots_fail "$1" "no root-owned ledger entry: $2"; }
 dots_rm() {
     local id=$1 dst=$2 expect=$3 restore=$4 stash=$5 ledger=$6
     dots_owned "$ledger" || dots_fail "$id" "no root-owned ledger entry, dots did not install $dst"
-    if [ -n "$restore" ] && dots_present "$restore"; then
-        dots_owned "$restore" || dots_fail "$id" "backup is not a root-owned regular file: $restore"
+    if [ -n "$restore" ]; then
+        [ "$restore" = "$(sed -n 2p -- "$ledger")" ] || dots_fail "$id" "backup is not the one recorded by root: $restore"
+        if dots_present "$restore"; then
+            dots_owned "$restore" || dots_fail "$id" "backup is not a root-owned regular file: $restore"
+        fi
     fi
     if dots_present "$dst"; then
         if [ -n "$stash" ]; then
             mkdir -p -- "${stash%/*}"
             mv -T -- "$dst" "$stash"
         else
-            { [ "$(cat -- "$ledger")" = "$expect" ] && [ -f "$dst" ] && [ ! -L "$dst" ] && [ "$(dots_sha "$dst")" = "$expect" ]; } ||
+            { [ "$(sed -n 1p -- "$ledger")" = "$expect" ] && [ -f "$dst" ] && [ ! -L "$dst" ] && [ "$(dots_sha "$dst")" = "$expect" ]; } ||
                 dots_fail "$id" "changed since the plan or not installed by dots: $dst"
             rm -f -- "$dst"
         fi
@@ -126,7 +139,13 @@ def build_script(actions: list[Action], ctx: Ctx, target: Target, *, sysupgrade:
 
     for a in acts:
         if a.kind in ("unit", "unit-off") and a.op == "-":
-            lines += [q([systemctl, "disable", "--now", "--", a.data["name"]]), ok(a.id)]  # type: ignore[list-item]
+            ledger = a.data.get("ledger") if a.kind == "unit" else None
+            if ledger:
+                lines.append(q(["dots_require", a.id, ledger]))
+            lines.append(q([systemctl, "disable", "--now", "--", a.data["name"]]))  # type: ignore[list-item]
+            if ledger:
+                lines.append(q(["rm", "-f", "--", ledger]))
+            lines.append(ok(a.id))
 
     for a in acts:
         d = a.data
@@ -145,7 +164,8 @@ def build_script(actions: list[Action], ctx: Ctx, target: Target, *, sysupgrade:
         lines.append(q([systemctl, "daemon-reload"]))
     for a in acts:
         if a.kind == "unit" and a.op == "+":
-            lines += [q([systemctl, "enable", *(["--now"] if a.data["now"] else []), "--", a.data["name"]]), ok(a.id)]
+            lines.append(q([systemctl, "enable", *(["--now"] if a.data["now"] else []), "--", a.data["name"]]))  # type: ignore[list-item]
+            lines += [q(["dots_mark", a.data["ledger"]]), ok(a.id)]
 
     for a in groups:
         if a.op == "-":

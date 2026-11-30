@@ -95,18 +95,31 @@ class Planner:
     def ledger(self, dst_rel: str) -> str:
         return str(self.ctx.on_root(f"/var/lib/dotfiles/ledger{dst_rel}"))
 
-    def ledger_sha(self, dst_rel: str) -> str | None:
-        """The sha dots recorded as root when it installed dst_rel, if the entry is trustworthy."""
-        path = Path(self.ledger(dst_rel))
+    def unit_ledger(self, name: str) -> str:
+        return str(self.ctx.on_root(f"/var/lib/dotfiles/ledger-units/system/{name}"))
+
+    def read_ledger(self, path: str) -> list[str] | None:
+        """Lines of a ledger entry, if it is a root-owned regular file (anything else is not trusted)."""
+        p = Path(path)
         want_uid = os.getuid() if self.ctx.fake else 0
         try:
-            st = path.lstat()
+            st = p.lstat()
         except OSError:
             return None
-        if not path.is_file() or path.is_symlink() or st.st_uid != want_uid:
+        if p.is_symlink() or not p.is_file() or st.st_uid != want_uid:
             return None
-        text = read_text(path)
-        return text.strip() if text else None
+        return (read_text(p) or "").splitlines()
+
+    def ledger_entry(self, dst_rel: str) -> tuple[str, str] | None:
+        """(sha installed by root, the pre-dotfiles backup root made) for a system file."""
+        lines = self.read_ledger(self.ledger(dst_rel))
+        if not lines:
+            return None
+        return lines[0], lines[1] if len(lines) > 1 else ""
+
+    def ledger_sha(self, dst_rel: str) -> str | None:
+        entry = self.ledger_entry(dst_rel)
+        return entry[0] if entry else None
 
     def root_backup(self, stamp: str, dst: str) -> str:
         return str(self.ctx.on_root(f"/var/backups/dotfiles/{stamp}{dst}"))
@@ -222,6 +235,8 @@ class Planner:
         data = {"name": name, "scope": scope, "now": now}
         if unit_enabled(name, scope, self.ctx):
             return Action("=", "unit", res.name, aid, label, phase, self.state.item(res.name, aid) is None, data=data)
+        if scope == "system":
+            data["ledger"] = self.unit_ledger(name)
         text = self.unit_text(res, name, scope)
         if text is not None and "[Install]" not in (line.strip() for line in text.splitlines()):
             errors.append(f"{res.name}: {name} has no [Install] section, so it cannot be enabled; set enable = false")
@@ -293,10 +308,17 @@ class Planner:
             data["expect"] = info.sha or "absent"
             if kind == "file":
                 data["ledger"] = self.ledger(rec["dst_rel"])
-                if self.ledger_sha(rec["dst_rel"]) is None:
+                entry = self.ledger_entry(rec["dst_rel"])
+                if entry is None:
+                    data["warn"] = f"state lists {rec['dst_rel']} but root has no ledger entry for it; dropped from state, file left alone"
                     return Action("?", kind, pack, aid, label, phase, note="dots has no root ledger entry for it; left alone", data=data)
+                if restore and restore != entry[1]:
+                    data["warn"] = f"recorded backup for {rec['dst_rel']} is not the one root made; not restoring it"
+                    restore = data["restore"] = ""
             if not info.exists:
-                if restore and kind == "gen":
+                if kind == "file":
+                    return Action("-", kind, pack, aid, label, phase, note=("already gone; clear ledger; " + self.restore_note(restore)).rstrip("; "), data=data)
+                if restore:
                     return Action("-", kind, pack, aid, label, phase, note=self.restore_note(restore), data={**data, "absent": True})
                 return Action("?", kind, pack, aid, label, phase, note="already gone", data=data)
             installed_sha = self.ledger_sha(rec["dst_rel"]) if kind == "file" else rec.get("sha")
@@ -309,9 +331,18 @@ class Planner:
         if kind == "unit":
             phase = "root" if rec["scope"] == "system" else "user"
             label = f"disable {rec['name']} ({rec['scope']})"
-            if rec.get("origin") == "created" and unit_enabled(rec["name"], rec["scope"], ctx):
-                return Action("-", kind, pack, aid, label, phase, data=data)
-            return Action("?", kind, pack, aid, label, phase, note="was enabled before dots; left alone", data=data)
+            enabled = unit_enabled(rec["name"], rec["scope"], ctx)
+            if rec.get("origin") != "created":
+                return Action("?", kind, pack, aid, label, phase, note="was enabled before dots; left alone", data=data)
+            if rec["scope"] == "user":
+                if enabled:
+                    return Action("-", kind, pack, aid, label, phase, data=data)
+                return Action("?", kind, pack, aid, label, phase, note="already disabled", data=data)
+            data["ledger"] = self.unit_ledger(rec["name"])
+            if self.read_ledger(data["ledger"]) is None:
+                data["warn"] = f"state lists system unit {rec['name']} but root has no ledger entry for it; dropped from state, unit left alone"
+                return Action("?", kind, pack, aid, label, phase, note="dots has no root ledger entry for it; left alone", data=data)
+            return Action("-", kind, pack, aid, label, phase, note="" if enabled else "already disabled; clear ledger", data=data)
         if kind == "unit-off":
             label = f"{rec['name']} ({rec['scope']}) stays disabled"
             return Action("?", kind, pack, aid, label, "user", note="re-enable it yourself if wanted", data=data)
@@ -371,6 +402,7 @@ def build_plan(ctx: Ctx, target: Target, packs: list[Resolved], state: State, db
                 act.note = ("no longer declared; " + act.note).rstrip("; ")
                 declared.append(act)
         plan.actions += declared
+        plan.warnings += [a.data["warn"] for a in declared if a.data.get("warn")]
         for what, why in res.gated:
             plan.actions.append(Action("?", "gated", res.name, f"gated:{what}", what, "none", note=f"skipped: {why}"))
     return plan
@@ -388,6 +420,7 @@ def build_uninstall(ctx: Ctx, target: Target, names: list[str], state: State, db
             plan.actions.append(
                 pl.removal(name, aid, rec, force=force, remove_packages=remove_packages, declared_elsewhere=aid in keep_pkgs)
             )
+    plan.warnings += [a.data["warn"] for a in plan.actions if a.data.get("warn")]
     return plan
 
 

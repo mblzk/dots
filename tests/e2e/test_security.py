@@ -252,5 +252,83 @@ class TestRootEnvironment(unittest.TestCase):
         self.assertFalse(marker.exists())
 
 
+class TestRound2(unittest.TestCase):
+    """Round-2 review: units and backups must be backed by the root ledger too."""
+
+    POLICY = "usr/share/polkit-1/actions/org.dots.qs.policy"
+
+    def setUp(self) -> None:
+        self.sb = Sandbox(self)
+        self.path = self.sb.state / "state.json"
+
+    def apply(self, *argv: str) -> str:
+        res = self.sb.run("apply", "--yes", *argv)
+        self.assertEqual(res.code, 0, res.out + res.err)
+        return res.out
+
+    def test_forged_system_unit_record_is_not_disabled(self) -> None:
+        self.apply("qsfull")
+        wants = self.sb.root / "etc/systemd/system/multi-user.target.wants"
+        wants.mkdir(parents=True, exist_ok=True)
+        (wants / "nftables.service").symlink_to("/usr/lib/systemd/system/nftables.service")
+        data = json.loads(self.path.read_text())
+        data["packs"]["qsfull"]["items"]["unit:system:nftables.service"] = {
+            "kind": "unit", "name": "nftables.service", "scope": "system", "origin": "created",
+        }
+        self.path.write_text(json.dumps(data))
+        res = self.sb.run("plan", "qsfull", "--show-root-script")
+        self.assertIn("system unit nftables.service but root has no ledger entry", res.out)
+        self.assertNotIn("nftables", res.out.split("root script:")[1])
+        self.apply("qsfull")
+        self.assertNotIn("nftables.service", [c[-1] for c in self.sb.calls_of("systemctl")])
+        self.assertTrue((wants / "nftables.service").is_symlink())
+        self.assertNotIn("unit:system:nftables.service", json.loads(self.path.read_text())["packs"]["qsfull"]["items"])
+
+    def test_unit_dots_enabled_is_still_disabled(self) -> None:
+        (self.sb.root / "sys/class/power_supply/BAT0/charge_control_end_threshold").write_text("80\n")
+        self.apply("qsfull")
+        ledger = self.sb.root / "var/lib/dotfiles/ledger-units/system/qs-charge-limit.service"
+        self.assertTrue(ledger.is_file())
+        self.assertEqual(self.sb.run("uninstall", "qsfull", "--yes").code, 0)
+        self.assertIn(["systemctl", "disable", "--now", "--", "qs-charge-limit.service"], self.sb.calls())
+        self.assertFalse(ledger.exists())
+
+    def test_ledger_is_cleared_when_the_file_is_already_gone(self) -> None:
+        self.apply("qsfull")
+        (self.sb.root / "usr/local/bin/qs-helper").unlink()
+        res = self.sb.run("uninstall", "qsfull", "--yes")
+        self.assertEqual(res.code, 0, res.out + res.err)
+        self.assertFalse((self.sb.root / "var/lib/dotfiles/ledger/usr/local/bin/qs-helper").exists())
+
+    def test_only_the_backup_root_recorded_is_restored(self) -> None:
+        policy = self.sb.root / self.POLICY
+        policy.parent.mkdir(parents=True)
+        policy.write_text("vendor\n")
+        self.apply("qsfull")
+        policy.write_text("drifted\n")
+        self.apply("qsfull")
+        backups = sorted((self.sb.root / "var/backups/dotfiles").glob(f"*/{self.POLICY}"))
+        self.assertEqual([b.read_text() for b in backups], ["vendor\n", "drifted\n"])
+        data = json.loads(self.path.read_text())
+        rec = data["packs"]["qsfull"]["items"][f"file:/{self.POLICY}"]
+        self.assertEqual(rec["backup"], str(backups[0]))
+        rec["backup"] = str(backups[1])
+        self.path.write_text(json.dumps(data))
+        res = self.sb.run("uninstall", "qsfull", "--yes")
+        self.assertIn("is not the one root made; not restoring it", res.out)
+        self.assertNotEqual(policy.read_text() if policy.exists() else "", "drifted\n")
+        self.assertEqual(backups[1].read_text(), "drifted\n")
+
+    def test_recorded_backup_is_restored(self) -> None:
+        policy = self.sb.root / self.POLICY
+        policy.parent.mkdir(parents=True)
+        policy.write_text("vendor\n")
+        self.apply("qsfull")
+        policy.write_text("drifted\n")
+        self.apply("qsfull")
+        self.assertEqual(self.sb.run("uninstall", "qsfull", "--yes").code, 0)
+        self.assertEqual(policy.read_text(), "vendor\n")
+
+
 if __name__ == "__main__":
     unittest.main()
