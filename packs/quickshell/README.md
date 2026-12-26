@@ -1,32 +1,39 @@
 # quickshell
 
 ## What & why
-The Quickshell bar, dropdown panels, notifications, observatory (the desktop shown on empty
-workspaces), device manager and the session's polkit agent, all in `configs/quickshell`. It runs as a
-systemd user service so a crash restarts it. That matters because the same process is the
+The Quickshell desktop shell: bar, notifications, power menu and the session's polkit agent. It runs
+as a systemd user service so a crash restarts it. That matters because the same process is the
 polkit agent: with no agent running, pkexec and other polkit requests are refused.
 
-Notifications stack up in the upper right corner (`popups/NoticeStack.qml`), each with a ring
-that empties as its time runs out; critical ones stay. Pointing at one opens it in full and
-stops its clock, a click does what the app offers (usually going to its window), a right-click
-dismisses it. The bell lists past ones, which can still be opened while the app waits for an
-answer; right-clicking the bell pauses new ones. The list starts empty after a restart.
+`configs/quickshell` is the base, a plain bar with only what a session cannot do without. What a
+style's shell looks like is described with the style, for example in `styles/spacer/README.md`.
 
-Volume and brightness keys draw their level along the bar's lower edge
-(`qs ipc call bar level NAME PERCENT`) instead of sending a notification.
+### Shared services
+`configs/quickshell/services` holds the data and actions behind every shell: battery, network,
+processor, notifications, devices, journal, power actions and more. A style links the folder
+instead of copying it:
 
-The power button sits on the desktop, under any windows; Super+M (`qs ipc call bar power`)
-opens its menu over them. Log out, reboot and shut down have to be held. Each opening turns
-the button into another of the shapes in `configs/quickshell/shapes.js`; drop one from
-`names` to retire it.
+    ln -s ../../../configs/quickshell/services styles/NAME/quickshell/services
 
-Hardware is discovered at startup (`configs/quickshell/services/scripts/caps.sh`), so batteries,
-radios, interfaces and the root helpers only show up in the UI when they exist.
+- Services know nothing of colours, sizes or panels, so a fix or a new property reaches every
+  style. Nothing runs for a service that a shell does not use.
+- Need something more? Extend the service. Need one of them to work differently? Make
+  `services` a real folder, link the files (and `scripts`) one by one, and put your own version
+  next to them.
+- Hardware is discovered at startup (`services/scripts/caps.sh`), so batteries, radios,
+  interfaces and the root helpers only show up when they exist.
+
+### What every shell needs
+`tests/unit/test_shells.py` checks these for base and every style:
+- the commands behind Hyprland's keys: `qs ipc call bar power` (Super+M) and
+  `qs ipc call bar level NAME PERCENT` (volume and brightness)
+- notifications (`Notices.live`); a shell with a list of past ones sets `Notices.listOpen`
+- a password prompt with a `PolkitAgent`
 
 ## System changes
 - Packages: `quickshell`, `ttf-ibm-plex`, `ttf-nerd-fonts-symbols-mono` (icons) and `upower`
   (battery) (pacman).
-- Links: `~/.config/quickshell` -> `configs/quickshell`, and
+- Links: `~/.config/quickshell` -> `configs/quickshell` or the style's, and
   `~/.config/systemd/user/quickshell.service` -> `configs/systemd-user/quickshell.service`
   (enabled as a user unit; Hyprland starts it).
 - Link `~/.local/share/dbus-1/services/org.freedesktop.Notifications.service` ->
@@ -45,7 +52,7 @@ radios, interfaces and the root helpers only show up in the UI when they exist.
 - `/etc/systemd/system/qs-charge-limit.service` (battery machines only, enabled):
   re-applies the saved limit from `/etc/qs-charge-limit.conf` at boot, for firmware that
   forgets it.
-- Group `systemd-journal` for the user, so the observatory's journal panel can read
+- Group `systemd-journal` for the user, so a journal panel can read
   system and kernel logs (read-only). Takes effect after logging in again.
 
 ## Manual steps

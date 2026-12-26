@@ -35,7 +35,7 @@ hl.on("hyprland.start", function()
     -- locked with it, but only on unlocking without it.
     hl.exec_cmd([[swayidle -w before-sleep 'swaylock -f -C ~/.config/swaylock/swaylock.conf']])
 
-    -- Bar, observatory and the session's polkit agent (~/.config/quickshell/shell.qml).
+    -- Bar, notifications and the session's polkit agent (~/.config/quickshell/shell.qml).
     -- Runs as a user service so a crash restarts it. Exactly one of the two: a plain qs
     -- after a failed start raced the service into a second bar.
     hl.exec_cmd([[sh -c 'if systemctl --user cat quickshell.service >/dev/null 2>&1; then systemctl --user start quickshell.service; else exec qs -n; fi']])
@@ -183,7 +183,7 @@ hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd("swaylock -C ~/.config/swaylock/
 hl.bind("Print",               hl.dsp.exec_cmd("~/.config/hypr/scripts/screenshot.sh region"), { description = "Screenshot region" })
 hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("~/.config/hypr/scripts/screenshot.sh full"),   { description = "Screenshot full screen" })
 
--- Brightness control, shown on the bar's lower edge
+-- Brightness control, shown by the bar
 -- -n5 stops just above off; -m prints "device,class,value,percent,max".
 local function brightness(change)
     return hl.dsp.exec_cmd("level=$(brightnessctl -m -c backlight -n5 set " .. change .. " | cut -d, -f4); "

@@ -23,20 +23,19 @@ program that config starts or binds keys to:
   brightnessctl, pipewire, pipewire-alsa, pipewire-pulse, wireplumber,
   xdg-desktop-portal-hyprland, xdg-desktop-portal-gtk.
 - Symlinks `~/.config/hypr` -> `configs/hypr` and `~/.config/wallpapers` ->
-  `configs/wallpapers`.
+  `configs/wallpapers`, or the style's versions.
 
 ## Manual steps
 - If NetworkManager does not manage the network yet: `sudo systemctl enable --now NetworkManager`.
 - Log in to Hyprland from the login screen (the `greetd` pack) or a TTY (`start-hyprland`).
 
 ## Wallpapers
-hyprpaper rotates through every image in `configs/wallpapers`; add or delete files there to
-change the set. They are original renders at 3840x2160, kept as JPEG XL because JPEG leaves
-visible bands in the dark gradients (`cjxl -d 0.3 in.png out.jxl`). swaylock always shows
-`before-sunrise.jxl`.
+hyprpaper rotates through every image in `configs/wallpapers`, or in the style's `wallpapers`
+folder; add or delete files there to change the set. Keep them as JPEG XL: JPEG leaves visible bands
+in dark gradients (`cjxl -d 0.3 in.png out.jxl`).
 
-A style with its own `wallpapers` folder needs real image files in it: hyprpaper skips symlinks
-to images. A symlink to a whole folder works.
+A style needs real image files in its folder: hyprpaper skips symlinks to images. A symlink to a
+whole folder works.
 
 ## Troubleshooting
 - `hyprctl configerrors` lists config errors after a reload.

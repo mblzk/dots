@@ -1,6 +1,6 @@
 schema = 1
 name = "quickshell"
-description = "Quickshell bar, notifications, observatory, device manager and polkit agent"
+description = "Quickshell desktop shell: bar, notifications, power menu and polkit agent"
 requires = ["hyprland"]
 notes = [
     "log out and back in: Quickshell becomes the polkit agent and the systemd-journal group applies",

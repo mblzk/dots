@@ -1,5 +1,5 @@
 [Unit]
-Description=Quickshell bar, observatory and polkit agent
+Description=Quickshell bar, notifications and polkit agent
 # Runs as a service so a crash restarts it: the bar is also the session's polkit agent.
 PartOf=graphical-session.target
 After=graphical-session.target

@@ -1,9 +1,9 @@
 # greetd
 
 ## What & why
-The login screen that starts Hyprland: greetd with our own Quickshell greeter. Every character
-typed adds a star to a constellation that drifts across the sky, and the older stars dim behind
-it. It asks for the password or a fingerprint; there is no autologin.
+The login screen that starts Hyprland: greetd with our own Quickshell greeter. It asks for the
+password or a fingerprint; there is no autologin. `configs/greeter` is a plain form, and a style can
+bring its own.
 
 greetd runs `/usr/local/libexec/greeter` as the user `greeter`. That starts `cage`, a compositor
 that shows a single window, with the greeter in it. If either fails, a plain text login
@@ -11,6 +11,10 @@ that shows a single window, with the greeter in it. If either fails, a plain tex
 
 It logs in the first regular account in `/etc/passwd` and always starts `start-hyprland`, through
 that account's login shell.
+
+Talking to greetd is the job of `configs/greeter/Login.qml`, which the greeters of styles link to. A
+greeter calls `Login.submit()` with the password and, once `Login.phase` is `ready`,
+`Login.launch()`. Without that second call nothing happens after a correct password.
 
 Enter with the right password logs in at once. Enter with a wrong or empty one gives the
 fingerprint reader three seconds, on machines that have `fprintd` set up. A fingerprint skips the
@@ -23,9 +27,8 @@ checks in `system-login`, such as the lock after repeated failures.
   `/etc/systemd/system/greetd.service.d/dotfiles.conf` points the service at ours.
 - `/etc/pam.d/greeter-login`: the login rules described above.
 - `/usr/local/libexec/greeter`: the launcher.
-- `/usr/local/share/greeter/`: a copy of `configs/greeter`, or of the style's `greeter` folder. Its
-  theme, power button shapes and wallpaper are symlinks to the bar's and Hyprland's files, so run
-  `./dots apply` after changing those.
+- `/usr/local/share/greeter/`: a copy of `configs/greeter`, or of the style's `greeter` folder. Files
+  shared with the bar are symlinks in the repo, so run `./dots apply` after changing those.
 - Enables `greetd.service`.
 
 ## Manual steps

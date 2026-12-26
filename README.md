@@ -94,6 +94,9 @@ styles/plains/quickshell/            used instead of configs/quickshell in this 
   `configs/X` if not. Packs need nothing extra, and the installed path stays the same.
 - A folder is replaced as a whole. To share parts with the base, put relative symlinks in the
   style: `ln -s ../../../configs/quickshell/services styles/plains/quickshell/services`.
+- Keep what is not about looks in `configs/` and link it. The desktop shells share all their data and
+  actions that way; see [packs/quickshell](packs/quickshell/README.md#shared-services) for how, and for
+  what a new shell must provide.
 - The style belongs to the machine and is remembered. Switching covers every installed pack,
   then restarts or reloads the running programs whose config changed (the `then:` lines in the plan).
 - The login screen (`configs/greeter`) is copied as root, so switching it asks for sudo.
@@ -109,7 +112,7 @@ description = "Wide open and calm"
 pacman = ["ttf-jetbrains-mono"]
 ```
 
-Then run `./dots docs` and `./dots plan --style <name>`. A style that needs other *programs*
+Describe it in `styles/<name>/README.md`. Then run `./dots docs` and `./dots plan --style <name>`. A style that needs other *programs*
 gets its own packs and a collection that lists them.
 
 If a style leaves you without a usable desktop, run `./dots apply --style base` from any

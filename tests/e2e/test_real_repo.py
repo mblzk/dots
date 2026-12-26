@@ -9,6 +9,12 @@ from dots.validate import load_repo
 from tests.helpers import BIN, REPO_ROOT, Sandbox
 
 CONFIG_LINKS = ["anyrun", "hypr", "kitty", "nvim", "quickshell", "ranger", "swaylock"]
+SPACER = REPO_ROOT / "styles/spacer"
+
+
+def source(name: str) -> str:
+    """Where a config comes from on the laptop, whose style is spacer."""
+    return f"styles/spacer/{name}" if (SPACER / name).exists() else f"configs/{name}"
 
 
 def all_arch_packages() -> list[str]:
@@ -28,7 +34,7 @@ class TestArchLaptop(unittest.TestCase):
         cfg = self.sb.home / ".config"
         cfg.mkdir(exist_ok=True)
         for name in CONFIG_LINKS:
-            (cfg / name).symlink_to(base / "configs" / name)
+            (cfg / name).symlink_to(base / source(name))
 
     def test_fresh_machine_plan(self) -> None:
         res = self.sb.run("plan")
@@ -36,7 +42,7 @@ class TestArchLaptop(unittest.TestCase):
         self.assertIn("target: arch-laptop (detected)", res.out)
         self.assertIn("(default collection desktop)", res.out)
         for name in CONFIG_LINKS:
-            self.assertIn(f"+ link ~/.config/{name} -> configs/{name}", res.out)
+            self.assertIn(f"+ link ~/.config/{name} -> {source(name)}", res.out)
         self.assertIn("+ aur anyrun-git  (needs apply --aur)", res.out)
         self.assertNotIn("error:", res.out)
 
@@ -51,7 +57,7 @@ class TestArchLaptop(unittest.TestCase):
         self.assertIn("0 to replace", res.out)
         self.assertIn("0 to remove", res.out)
         for name in CONFIG_LINKS:
-            self.assertIn(f"= link ~/.config/{name} -> configs/{name}  (adopt)", res.out)
+            self.assertIn(f"= link ~/.config/{name} -> {source(name)}  (adopt)", res.out)
         self.assertEqual(self.sb.run("apply", "--yes").code, 0)
         res = self.sb.run("plan")
         self.assertEqual(res.code, 0)
@@ -62,12 +68,13 @@ class TestArchLaptop(unittest.TestCase):
 
     def test_repo_override_evaluates_links_against_another_checkout(self) -> None:
         main = self.sb.tmp / "main-checkout"
-        shutil.copytree(REPO_ROOT / "configs", main / "configs", symlinks=True)
+        for part in ("configs", "styles"):
+            shutil.copytree(REPO_ROOT / part, main / part, symlinks=True)
         self.link_all(main)
         res = self.sb.run("plan", "--repo", str(main))
         self.assertIn(f"repo:   {main}", res.out)
         for name in CONFIG_LINKS:
-            self.assertIn(f"= link ~/.config/{name} -> configs/{name}  (adopt)", res.out)
+            self.assertIn(f"= link ~/.config/{name} -> {source(name)}  (adopt)", res.out)
         self.assertFalse(self.sb.state.exists())
         res = self.sb.run("plan")
         self.assertEqual(res.code, 1, "without --repo the links point into another checkout")

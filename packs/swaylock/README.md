@@ -2,11 +2,11 @@
 
 ## What & why
 The screen locker used by the lock binding, the lid switch and swayidle
-before suspend. Config in `configs/swaylock/swaylock.conf`.
+before suspend. `configs/swaylock` is a plain colour; a style can bring its own.
 
 ## System changes
-- Packages: `swaylock`, `ttf-hack` (pacman). The background image comes from the `hyprland` pack.
-- Symlink `~/.config/swaylock` -> `configs/swaylock`.
+- Packages: `swaylock`, `ttf-hack` (pacman).
+- Symlink `~/.config/swaylock` -> `configs/swaylock`, or the style's version.
 
 ## Manual steps
 None.

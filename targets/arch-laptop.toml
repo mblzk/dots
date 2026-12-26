@@ -3,6 +3,7 @@ description = "Arch Linux laptop running the Hyprland desktop"
 managers = ["pacman", "aur"]
 aur_helper = "yay"
 default_collection = "desktop"
+style = "spacer"
 
 [expect]
 os_id = ["arch"]
