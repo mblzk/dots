@@ -8,7 +8,7 @@ notes = [
 ]
 
 [packages]
-pacman = ["quickshell", "ttf-ibm-plex"]
+pacman = ["quickshell", "ttf-ibm-plex", "ttf-nerd-fonts-symbols-mono", "upower"]
 
 [[link]]
 src = "configs/quickshell"

@@ -3,8 +3,8 @@ name = "kitty"
 description = "kitty terminal configuration"
 
 [packages]
-pacman = ["kitty"]
-apt = ["kitty"]
+pacman = ["kitty", "ttf-hack"]
+apt = ["kitty", "fonts-hack"]
 
 [[link]]
 src = "configs/kitty"

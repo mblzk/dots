@@ -5,8 +5,8 @@ packs = ["nvim", "kitty", "ranger"]
 [collections.desktop]
 description = "The full Hyprland desktop (was 'archgraphical'; the old 'deps' collection is part of the hyprland pack)"
 include = ["minimal"]
-packs = ["zsh", "hyprland", "anyrun", "dunst", "quickshell", "swaylock"]
+packs = ["git", "zsh", "sddm", "hyprland", "anyrun", "dunst", "quickshell", "swaylock"]
 
 [collections.server]
-description = "Headless machines: editor, file manager, shell"
-packs = ["nvim", "ranger", "zsh"]
+description = "Headless machines: git, editor, file manager, shell"
+packs = ["git", "nvim", "ranger", "zsh"]

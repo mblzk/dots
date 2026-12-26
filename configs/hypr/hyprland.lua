@@ -31,7 +31,9 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("nm-applet")
 
     -- Lock before suspend. No idle timeouts: no autolock, no autosuspend.
-    hl.exec_cmd([[swayidle -w before-sleep 'swaylock -C ~/.config/swaylock/swaylock.conf']])
+    -- -f: swayidle holds up the suspend until swaylock returns, which is once the screen is
+    -- locked with it, but only on unlocking without it.
+    hl.exec_cmd([[swayidle -w before-sleep 'swaylock -f -C ~/.config/swaylock/swaylock.conf']])
 
     -- Bar, observatory and the session's polkit agent (~/.config/quickshell/shell.qml).
     -- Runs as a user service so a crash restarts it. Exactly one of the two: a plain qs
@@ -183,9 +185,13 @@ hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("~/.config/hypr/scripts/screensho
 
 -- Brightness control
 -- -r 900 replaces the previous notification instead of stacking on key repeat.
-local notify_brightness = [[notify-send -a "Brightness level" -r 900 -t 1200 -h int:value:$(printf '%.0f' "$(light)") " " -u low]]
-hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("light -U 5; " .. notify_brightness), { locked = true, repeating = true })
-hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd("light -A 5; " .. notify_brightness), { locked = true, repeating = true })
+-- -n5 stops just above off; -m prints "device,class,value,percent,max".
+local function brightness(change)
+    return hl.dsp.exec_cmd("level=$(brightnessctl -m -c backlight -n5 set " .. change .. " | cut -d, -f4); "
+        .. [[notify-send -a "Brightness level" -r 900 -t 1200 -h "int:value:${level%\%}" " " -u low]])
+end
+hl.bind("XF86MonBrightnessDown", brightness("5%-"), { locked = true, repeating = true })
+hl.bind("XF86MonBrightnessUp",   brightness("+5%"), { locked = true, repeating = true })
 
 -- Volume control
 local notify_volume = [[notify-send -a "Volume level" -r 901 -t 1200 -h int:value:$(amixer get Master | grep -oE '[0-9]+%' -m1 | tr -d '%') " " -u low]]

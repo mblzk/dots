@@ -18,7 +18,7 @@ cd ~/repos/dotfiles
 
 ./dots plan            # what would change; nothing is written
 ./dots apply           # do it (asks once; root work runs as one sudo batch)
-./dots apply --aur     # also AUR packages (light, anyrun-git) through yay
+./dots apply --aur     # also AUR packages (anyrun-git, the launcher) through yay
 ./dots doctor          # check the result
 ```
 

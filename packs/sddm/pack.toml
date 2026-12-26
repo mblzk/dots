@@ -1,0 +1,34 @@
+schema = 1
+name = "sddm"
+description = "SDDM login screen (always asks for the password)"
+
+[packages]
+pacman = ["sddm"]
+
+# Same name as the hand-made file it replaces, which had an [Autologin] section.
+[[system_file]]
+src = "packs/sddm/system/sddm_config.conf"
+dst = "/etc/sddm.conf.d/sddm_config.conf"
+mode = "0644"
+
+[[system_file]]
+src = "packs/sddm/system/theme.conf"
+dst = "/etc/sddm.conf.d/theme.conf"
+mode = "0644"
+when = ["spacer-dark"]
+
+[[unit]]
+name = "sddm.service"
+scope = "system"
+enable = true
+
+[probes.spacer-dark]
+check = "path_exists"
+path = "/usr/share/sddm/themes/spacer-dark/Main.qml"
+
+[[doctor]]
+name = "no-autologin"
+check = "file_not_contains"
+path = "/etc/sddm.conf.d/sddm_config.conf"
+contains = "[Autologin]"
+hint = "./dots apply sddm puts back the config without it"

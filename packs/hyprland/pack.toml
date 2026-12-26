@@ -1,7 +1,6 @@
 schema = 1
 name = "hyprland"
 description = "Hyprland compositor configuration plus the programs it starts and binds"
-notes = ["light (brightness keys) is an AUR package: run ./dots apply --aur"]
 
 [packages]
 pacman = [
@@ -14,9 +13,16 @@ pacman = [
     "libnotify",
     "alsa-utils",
     "easyeffects",
+    "networkmanager",
     "network-manager-applet",
+    "brightnessctl",
+    "pipewire",
+    "pipewire-alsa",
+    "pipewire-pulse",
+    "wireplumber",
+    "xdg-desktop-portal-hyprland",
+    "xdg-desktop-portal-gtk",
 ]
-aur = ["light"]
 
 [[link]]
 src = "configs/hypr"

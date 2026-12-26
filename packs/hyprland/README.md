@@ -12,22 +12,25 @@ program that config starts or binds keys to:
 | libnotify | `notify-send` for volume, brightness and screenshot notifications |
 | alsa-utils | `amixer` for the volume keys |
 | easyeffects | audio effects service started at login |
-| network-manager-applet | `nm-applet` tray icon |
-| light (AUR) | brightness keys |
+| networkmanager, network-manager-applet | networking and the `nm-applet` tray icon |
+| brightnessctl | brightness keys |
+| pipewire, pipewire-alsa, pipewire-pulse, wireplumber | sound; `amixer` reaches it through pipewire-alsa |
+| xdg-desktop-portal-hyprland, xdg-desktop-portal-gtk | screen sharing and file dialogs for apps |
 
 The old `deps` collection (swayidle, slurp) is folded into this pack.
 
 ## System changes
 - Packages (pacman): hyprland, hyprpaper, swayidle, slurp, grim, wl-clipboard,
-  libnotify, alsa-utils, easyeffects, network-manager-applet.
-- Package (AUR, only with `./dots apply --aur`): light.
+  libnotify, alsa-utils, easyeffects, networkmanager, network-manager-applet,
+  brightnessctl, pipewire, pipewire-alsa, pipewire-pulse, wireplumber,
+  xdg-desktop-portal-hyprland, xdg-desktop-portal-gtk.
 - Symlink `~/.config/hypr` -> `configs/hypr`.
 
 ## Manual steps
-- Install `light` from the AUR: `./dots apply --aur` (needs `yay`), or build it yourself.
-- Log in to Hyprland from your display manager or TTY (`Hyprland`).
+- If NetworkManager does not manage the network yet: `sudo systemctl enable --now NetworkManager`.
+- Log in to Hyprland from the login screen (the `sddm` pack) or a TTY (`start-hyprland`).
 
 ## Troubleshooting
 - `hyprctl configerrors` lists config errors after a reload.
-- Brightness keys do nothing: `light` is missing or your user may not be allowed
-  to write the backlight; check `light -L`.
+- Brightness keys do nothing: run `brightnessctl -c backlight` from a terminal in the
+  session; it lists the backlight or says why it cannot.

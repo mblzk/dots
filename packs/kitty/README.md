@@ -4,7 +4,7 @@
 The kitty terminal (the Hyprland `terminal` binding). Config in `configs/kitty`.
 
 ## System changes
-- Package: `kitty` (pacman and apt).
+- Packages: `kitty` and the Hack font (`ttf-hack` with pacman, `fonts-hack` with apt).
 - Symlink `~/.config/kitty` -> `configs/kitty`.
 
 ## Manual steps

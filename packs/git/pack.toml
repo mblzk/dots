@@ -1,0 +1,17 @@
+schema = 1
+name = "git"
+description = "git identity and shared settings"
+
+[packages]
+pacman = ["git"]
+apt = ["git"]
+
+[[link]]
+src = "configs/git/config"
+dst = "~/.config/git/config"
+
+[[replaces]]
+kind = "config_line"
+file = "~/.gitconfig"
+contains = "[user]"
+hint = "it overrides the identity in configs/git/config; remove it with: git config --global --remove-section user"

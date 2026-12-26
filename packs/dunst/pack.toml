@@ -3,7 +3,7 @@ name = "dunst"
 description = "dunst notification daemon configuration"
 
 [packages]
-pacman = ["dunst"]
+pacman = ["dunst", "ttf-hack"]
 
 [[link]]
 src = "configs/dunst"

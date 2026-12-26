@@ -1,0 +1,7 @@
+# Shared git settings. Anything for one machine only (credential helpers, other
+# identities) stays in ~/.gitconfig, which git reads after this file.
+[user]
+	name = carbon
+	email = 44535764+mblzk@users.noreply.github.com
+[init]
+	defaultBranch = master

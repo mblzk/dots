@@ -1,0 +1,30 @@
+# Interactive zsh. Settings for one machine only go in ~/.zshrc.local.
+
+# History. Neither zsh nor compinit creates these directories.
+[[ -d ~/.local/state && -d ~/.cache/zsh ]] || mkdir -p ~/.local/state ~/.cache/zsh
+HISTFILE=~/.local/state/zsh_histfile
+HISTSIZE=50000
+SAVEHIST=50000
+# A command typed with a leading space stays out of the history.
+setopt hist_ignore_dups hist_ignore_space
+export LESSHISTFILE=/dev/null
+
+setopt nomatch notify
+unsetopt autocd beep extendedglob
+bindkey -e
+
+autoload -Uz compinit
+compinit -d ~/.cache/zsh/.zcompdump
+
+export EDITOR=nvim
+alias vim=nvim
+alias ls='ls --color=auto'
+alias ll='ls -al'
+alias grep='grep --color=auto'
+alias xx=exit
+
+# Only directories that exist, each once however often this file is read.
+typeset -U path
+path=(~/.local/bin(N/) ~/.opencode/bin(N/) $path)
+
+[[ ! -r ~/.zshrc.local ]] || source ~/.zshrc.local

@@ -9,7 +9,7 @@ from dots.validate import load_repo
 from tests.helpers import BIN, REPO_ROOT, Sandbox
 
 CONFIG_LINKS = ["anyrun", "dunst", "hypr", "kitty", "nvim", "quickshell", "ranger", "swaylock"]
-DEBIAN_SKIPS = ["hyprland", "anyrun", "dunst", "quickshell", "swaylock"]
+DEBIAN_SKIPS = ["sddm", "hyprland", "anyrun", "dunst", "quickshell", "swaylock"]
 
 
 def all_arch_packages() -> list[str]:
@@ -38,7 +38,6 @@ class TestArchLaptop(unittest.TestCase):
         self.assertIn("(default collection desktop)", res.out)
         for name in CONFIG_LINKS:
             self.assertIn(f"+ link ~/.config/{name} -> configs/{name}", res.out)
-        self.assertIn("+ aur light  (needs apply --aur)", res.out)
         self.assertIn("+ aur anyrun-git  (needs apply --aur)", res.out)
         self.assertNotIn("error:", res.out)
 
@@ -85,7 +84,7 @@ class TestDebianServer(unittest.TestCase):
         res = self.sb.run("plan")
         self.assertEqual(res.code, 2, res.out + res.err)
         self.assertIn("target: debian-server (detected)", res.out)
-        self.assertIn("packs:  nvim ranger zsh (default collection server)", res.out)
+        self.assertIn("packs:  git nvim ranger zsh (default collection server)", res.out)
         for pkg in ("neovim", "ranger", "zsh"):
             self.assertIn(f"+ apt {pkg}", res.out)
         self.assertNotIn("pacman", res.out)
@@ -106,7 +105,7 @@ class TestDebianServer(unittest.TestCase):
 
     def test_apply_with_apt(self) -> None:
         self.assertEqual(self.sb.run("apply", "--yes").code, 0)
-        self.assertEqual(self.sb.calls_of("apt-get")[1][-4:], ["--", "neovim", "ranger", "zsh"])
+        self.assertEqual(self.sb.calls_of("apt-get")[1][-5:], ["--", "git", "neovim", "ranger", "zsh"])
         self.assertEqual(self.sb.run("plan").code, 0)
 
 
@@ -118,7 +117,7 @@ class TestShim(unittest.TestCase):
         self.assertEqual(subprocess.run(["bash", "-n", str(REPO_ROOT / "dots")]).returncode, 0)
         res = self.run_shim("list", "collections")
         self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertIn("desktop: nvim kitty ranger zsh hyprland anyrun dunst quickshell swaylock", res.stdout)
+        self.assertIn("desktop: nvim kitty ranger git zsh sddm hyprland anyrun dunst quickshell swaylock", res.stdout)
 
     def test_plan_through_shim_with_fake_root(self) -> None:
         sb = Sandbox(self, repo=None)

@@ -3,7 +3,7 @@ name = "swaylock"
 description = "swaylock screen locker configuration"
 
 [packages]
-pacman = ["swaylock"]
+pacman = ["swaylock", "ttf-hack"]
 
 [[link]]
 src = "configs/swaylock"

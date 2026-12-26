@@ -34,6 +34,8 @@ OLD_CONFIG = r"""
 FOLDED_INTO = {"swayidle": "hyprland", "slurp": "hyprland"}
 RENAMED_COLLECTIONS = {"archgraphical": "desktop"}
 FIXED_PACKAGES = {"anyrun": ("aur", "anyrun-git")}  # there is no "anyrun" in the Arch repos
+GAINED_CONFIG = {"zsh"}
+NEW_PACKS = {"git", "sddm"}
 
 
 class TestMigration(unittest.TestCase):
@@ -55,7 +57,7 @@ class TestMigration(unittest.TestCase):
                 if "confSrcPath" in entry:
                     dst = entry["confTgtPath"].replace("$HOME/", "~/")
                     self.assertIn((entry["confSrcPath"], dst), [(ln.src, ln.dst) for ln in pack.links])
-                elif name not in FOLDED_INTO:
+                elif name not in FOLDED_INTO and name not in GAINED_CONFIG:
                     self.assertEqual(pack.links, (), "install-only stays install-only")
 
     def test_every_old_collection_maps(self) -> None:
@@ -67,13 +69,13 @@ class TestMigration(unittest.TestCase):
                     self.assertNotIn("deps", self.repo.collections)
                     continue
                 new = expand_collection(self.repo, RENAMED_COLLECTIONS.get(name, name))
-                self.assertEqual(sorted(new), sorted(members))
+                self.assertEqual(sorted(set(new) - NEW_PACKS), sorted(members))
 
     def test_hyprland_runtime_dependencies(self) -> None:
         pk = self.repo.packs["hyprland"].packages or {}
-        for dep in ("hyprpaper", "swayidle", "slurp", "grim", "wl-clipboard", "libnotify", "alsa-utils", "easyeffects", "network-manager-applet"):
+        for dep in ("hyprpaper", "swayidle", "slurp", "grim", "wl-clipboard", "libnotify", "alsa-utils", "easyeffects", "network-manager-applet", "brightnessctl"):
             self.assertIn(dep, pk["pacman"])
-        self.assertEqual(pk["aur"], ("light",))
+        self.assertNotIn("aur", pk, "nothing the desktop needs comes from the AUR")
 
 
 if __name__ == "__main__":

@@ -16,9 +16,9 @@ Do not edit by hand; `./dots docs --check` fails when this file is stale.
 
 | Collection | Packs | Description |
 |---|---|---|
-| desktop | nvim, kitty, ranger, zsh, hyprland, anyrun, dunst, quickshell, swaylock | The full Hyprland desktop (was 'archgraphical'; the old 'deps' collection is part of the hyprland pack) |
+| desktop | nvim, kitty, ranger, git, zsh, sddm, hyprland, anyrun, dunst, quickshell, swaylock | The full Hyprland desktop (was 'archgraphical'; the old 'deps' collection is part of the hyprland pack) |
 | minimal | nvim, kitty, ranger | Editor, terminal and file manager |
-| server | nvim, ranger, zsh | Headless machines: editor, file manager, shell |
+| server | git, nvim, ranger, zsh | Headless machines: git, editor, file manager, shell |
 
 ## Global probes
 
@@ -50,12 +50,28 @@ Docs: [packs/dunst/README.md](../packs/dunst/README.md)
 
 | Target | Supported | Packages |
 |---|---|---|
-| arch-laptop | yes | pacman:dunst |
+| arch-laptop | yes | pacman:dunst, pacman:ttf-hack |
 | debian-server | no | not packaged for debian-server (managers apt; pack has pacman) |
 
-Packages: pacman: dunst
+Packages: pacman: dunst, ttf-hack
 
 - link `configs/dunst` → `~/.config/dunst`
+
+### git
+
+git identity and shared settings
+
+Docs: [packs/git/README.md](../packs/git/README.md)
+
+| Target | Supported | Packages |
+|---|---|---|
+| arch-laptop | yes | pacman:git |
+| debian-server | yes | apt:git |
+
+Packages: pacman: git; apt: git
+
+- link `configs/git/config` → `~/.config/git/config`
+- replaces config_line `~/.gitconfig` containing `[user]` (error)
 
 ### hyprland
 
@@ -65,13 +81,12 @@ Docs: [packs/hyprland/README.md](../packs/hyprland/README.md)
 
 | Target | Supported | Packages |
 |---|---|---|
-| arch-laptop | yes | pacman:hyprland, pacman:hyprpaper, pacman:swayidle, pacman:slurp, pacman:grim, pacman:wl-clipboard, pacman:libnotify, pacman:alsa-utils, pacman:easyeffects, pacman:network-manager-applet, aur:light |
-| debian-server | no | not packaged for debian-server (managers apt; pack has aur, pacman) |
+| arch-laptop | yes | pacman:hyprland, pacman:hyprpaper, pacman:swayidle, pacman:slurp, pacman:grim, pacman:wl-clipboard, pacman:libnotify, pacman:alsa-utils, pacman:easyeffects, pacman:networkmanager, pacman:network-manager-applet, pacman:brightnessctl, pacman:pipewire, pacman:pipewire-alsa, pacman:pipewire-pulse, pacman:wireplumber, pacman:xdg-desktop-portal-hyprland, pacman:xdg-desktop-portal-gtk |
+| debian-server | no | not packaged for debian-server (managers apt; pack has pacman) |
 
-Packages: pacman: hyprland, hyprpaper, swayidle, slurp, grim, wl-clipboard, libnotify, alsa-utils, easyeffects, network-manager-applet; aur: light
+Packages: pacman: hyprland, hyprpaper, swayidle, slurp, grim, wl-clipboard, libnotify, alsa-utils, easyeffects, networkmanager, network-manager-applet, brightnessctl, pipewire, pipewire-alsa, pipewire-pulse, wireplumber, xdg-desktop-portal-hyprland, xdg-desktop-portal-gtk
 
 - link `configs/hypr` → `~/.config/hypr`
-- note: light (brightness keys) is an AUR package: run ./dots apply --aur
 
 ### kitty
 
@@ -81,10 +96,10 @@ Docs: [packs/kitty/README.md](../packs/kitty/README.md)
 
 | Target | Supported | Packages |
 |---|---|---|
-| arch-laptop | yes | pacman:kitty |
-| debian-server | yes | apt:kitty |
+| arch-laptop | yes | pacman:kitty, pacman:ttf-hack |
+| debian-server | yes | apt:kitty, apt:fonts-hack |
 
-Packages: pacman: kitty; apt: kitty
+Packages: pacman: kitty, ttf-hack; apt: kitty, fonts-hack
 
 - link `configs/kitty` → `~/.config/kitty`
 
@@ -112,10 +127,10 @@ Requires: hyprland
 
 | Target | Supported | Packages |
 |---|---|---|
-| arch-laptop | yes | pacman:quickshell, pacman:ttf-ibm-plex |
+| arch-laptop | yes | pacman:quickshell, pacman:ttf-ibm-plex, pacman:ttf-nerd-fonts-symbols-mono, pacman:upower |
 | debian-server | no | not packaged for debian-server (managers apt; pack has pacman) |
 
-Packages: pacman: quickshell, ttf-ibm-plex
+Packages: pacman: quickshell, ttf-ibm-plex, ttf-nerd-fonts-symbols-mono, upower
 
 - link `configs/quickshell` → `~/.config/quickshell`
 - link `configs/systemd-user/quickshell.service` → `~/.config/systemd/user/quickshell.service`
@@ -151,6 +166,25 @@ Packages: pacman: ranger; apt: ranger
 
 - link `configs/ranger` → `~/.config/ranger`
 
+### sddm
+
+SDDM login screen (always asks for the password)
+
+Docs: [packs/sddm/README.md](../packs/sddm/README.md)
+
+| Target | Supported | Packages |
+|---|---|---|
+| arch-laptop | yes | pacman:sddm |
+| debian-server | no | not packaged for debian-server (managers apt; pack has pacman) |
+
+Packages: pacman: sddm
+
+- system file `packs/sddm/system/sddm_config.conf` → `/etc/sddm.conf.d/sddm_config.conf` (0644 root:root)
+- system file `packs/sddm/system/theme.conf` → `/etc/sddm.conf.d/theme.conf` (0644 root:root) (when spacer-dark)
+- unit `sddm.service` (system, enable)
+- probe `spacer-dark`: path_exists `/usr/share/sddm/themes/spacer-dark/Main.qml`
+- doctor `no-autologin` (error): file_not_contains `/etc/sddm.conf.d/sddm_config.conf` contains `[Autologin]` — ./dots apply sddm puts back the config without it
+
 ### swaylock
 
 swaylock screen locker configuration
@@ -159,16 +193,16 @@ Docs: [packs/swaylock/README.md](../packs/swaylock/README.md)
 
 | Target | Supported | Packages |
 |---|---|---|
-| arch-laptop | yes | pacman:swaylock |
+| arch-laptop | yes | pacman:swaylock, pacman:ttf-hack |
 | debian-server | no | not packaged for debian-server (managers apt; pack has pacman) |
 
-Packages: pacman: swaylock
+Packages: pacman: swaylock, ttf-hack
 
 - link `configs/swaylock` → `~/.config/swaylock`
 
 ### zsh
 
-zsh shell (install only, no config in this repo)
+zsh shell configuration
 
 Docs: [packs/zsh/README.md](../packs/zsh/README.md)
 
@@ -179,4 +213,5 @@ Docs: [packs/zsh/README.md](../packs/zsh/README.md)
 
 Packages: pacman: zsh; apt: zsh
 
+- link `configs/zsh/zshrc` → `~/.zshrc`
 - note: To make zsh your login shell run: chsh -s /usr/bin/zsh

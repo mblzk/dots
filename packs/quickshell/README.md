@@ -17,7 +17,8 @@ Hardware is discovered at startup (`configs/quickshell/scripts/caps.sh`), so bat
 radios, interfaces and the root helpers only show up in the UI when they exist.
 
 ## System changes
-- Packages: `quickshell`, `ttf-ibm-plex` (pacman).
+- Packages: `quickshell`, `ttf-ibm-plex`, `ttf-nerd-fonts-symbols-mono` (icons) and `upower`
+  (battery) (pacman).
 - Links: `~/.config/quickshell` -> `configs/quickshell`, and
   `~/.config/systemd/user/quickshell.service` -> `configs/systemd-user/quickshell.service`
   (enabled as a user unit; Hyprland starts it).

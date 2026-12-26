@@ -4,7 +4,7 @@
 The dunst notification daemon with the theme in `configs/dunst/dunstrc`.
 
 ## System changes
-- Package: `dunst` (pacman).
+- Packages: `dunst`, `ttf-hack` (pacman).
 - Symlink `~/.config/dunst` -> `configs/dunst`.
 
 ## Manual steps

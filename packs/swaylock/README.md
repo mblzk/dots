@@ -5,7 +5,7 @@ The screen locker used by the lock binding, the lid switch and swayidle
 before suspend. Config in `configs/swaylock/swaylock.conf`.
 
 ## System changes
-- Package: `swaylock` (pacman).
+- Packages: `swaylock`, `ttf-hack` (pacman).
 - Symlink `~/.config/swaylock` -> `configs/swaylock`.
 
 ## Manual steps
