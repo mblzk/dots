@@ -6,6 +6,13 @@ device manager and the session's polkit agent, all in `configs/quickshell`. It r
 systemd user service so a crash restarts it. That matters because the same process is the
 polkit agent: with no agent running, pkexec and other polkit requests are refused.
 
+The bell lists past notifications (dunst's history); right-clicking it pauses new ones.
+
+The power button sits on the desktop, under any windows; Super+M (`qs ipc call bar power`)
+opens its menu over them. Log out, reboot and shut down have to be held. Each opening turns
+the button into another of the shapes in `configs/quickshell/shapes.js`; drop one from
+`names` to retire it.
+
 Hardware is discovered at startup (`configs/quickshell/scripts/caps.sh`), so batteries,
 radios, interfaces and the root helpers only show up in the UI when they exist.
 

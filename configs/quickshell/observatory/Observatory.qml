@@ -62,24 +62,50 @@ PanelWindow {
         opacity: root.level
 
         Column {
+            id: head
             anchors.horizontalCenter: parent.horizontalCenter
-            y: 52
-            spacing: 12
+            y: system.y
 
-            Label {
+            // Only as tall as the digits, so their tops line up with the side panels and the
+            // gaps below are real ones, without the font's own line spacing.
+            Item {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: Qt.formatTime(clock.date, "HH:mm")
-                font.pixelSize: 112
-                font.weight: Font.ExtraLight
-                font.letterSpacing: -3
-                color: Theme.alpha(Theme.gray, 0.92)
+                width: time.width
+                height: digits.tightBoundingRect.height
+
+                TextMetrics {
+                    id: digits
+                    font: time.font
+                    text: "0"
+                }
+                Label {
+                    id: time
+                    y: -baselineOffset - digits.tightBoundingRect.y
+                    text: Qt.formatTime(clock.date, "HH:mm")
+                    font.pixelSize: 112
+                    font.weight: Font.ExtraLight
+                    font.letterSpacing: -3
+                    color: Theme.alpha(Theme.gray, 0.92)
+                }
             }
             Label {
                 anchors.horizontalCenter: parent.horizontalCenter
+                topPadding: 28
                 text: clock.date.toLocaleString(Qt.locale("en_GB"), "dddd · d MMMM").toUpperCase()
                 font.pixelSize: 13
                 font.letterSpacing: 5.5
                 color: Theme.g70
+            }
+            Item {
+                width: 1
+                height: 16
+                visible: arc.visible
+            }
+            SunArc {
+                id: arc
+                visible: Sun.valid || Sun.polar !== ""
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Math.min(480, root.width - 2 * (root.margin + root.sideWidth + 40))
             }
         }
 
@@ -87,10 +113,11 @@ PanelWindow {
             id: calendar
             visible: root.wide
             anchors.horizontalCenter: parent.horizontalCenter
-            y: 226
+            y: head.y + head.height + 44
             width: 340
 
             CalendarView {
+                sunRow: !arc.visible
                 width: parent.width
             }
         }
@@ -108,6 +135,8 @@ PanelWindow {
             anchors.rightMargin: root.margin
             y: 64
             width: root.sideWidth
+            // On short screens, stop above the power button in the corner below.
+            maxRows: Math.max(1, Math.min(8, Math.floor((root.height - 416) / 49)))
         }
     }
 }

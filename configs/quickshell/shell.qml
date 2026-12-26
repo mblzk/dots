@@ -33,6 +33,7 @@ ShellRoot {
     DeviceManager {}
 
     LazyLoader {
+        id: power
         active: Quickshell.screens.length > 0
 
         PowerWidget {
@@ -62,6 +63,11 @@ ShellRoot {
         value: Battery.available && (Popups.open === "pwr" || root.observatoryShown)
     }
     Binding {
+        target: Dunst
+        property: "historyActive"
+        value: Popups.open === "notices"
+    }
+    Binding {
         target: Journal
         property: "active"
         value: root.observatoryShown
@@ -84,6 +90,10 @@ ShellRoot {
 
         function toggle(name: string): void {
             Popups.toggle(name, focusedScreen());
+        }
+
+        function power(): void {
+            power.item?.toggle();
         }
 
         function devices(): void {

@@ -68,6 +68,9 @@ Item {
         lines.requestPaint();
     }
     onCountsChanged: lines.requestPaint()
+    // Window positions are only as fresh as the last request.
+    onHoveredIdChanged: if (hoveredId > 0)
+        Hyprland.refreshToplevels()
     Component.onCompleted: _prevId = activeId
 
     Timer {
@@ -172,6 +175,7 @@ Item {
         id: trail
 
         Rectangle {
+            id: streak
             height: 1
             transformOrigin: Item.Left
             antialiasing: true
@@ -192,8 +196,8 @@ Item {
                 to: 0
                 duration: 600
                 easing.type: Easing.OutQuad
+                onFinished: streak.destroy()
             }
-            Component.onCompleted: destroy(700)
         }
     }
 
@@ -218,7 +222,7 @@ Item {
         anchor.rect.x: root.starX(Math.max(1, root.hoveredId)) - 12
         anchor.rect.y: root.height + 6
         implicitWidth: tip.implicitWidth + 18
-        implicitHeight: tip.implicitHeight + 10
+        implicitHeight: tip.implicitHeight + (map.visible ? 14 : 10)
         color: "transparent"
 
         Rectangle {
@@ -227,20 +231,29 @@ Item {
             border.width: 1
             border.color: Theme.g12
 
-            Row {
+            Column {
                 id: tip
-                anchors.centerIn: parent
-                spacing: 6
+                x: 9
+                y: 5
+                spacing: 7
 
-                Label {
-                    text: String(Math.max(1, root.hoveredId)).padStart(2, "0")
-                    color: Theme.orange
-                    font.pixelSize: Theme.smallSize
+                Row {
+                    spacing: 6
+
+                    Label {
+                        text: String(Math.max(1, root.hoveredId)).padStart(2, "0")
+                        color: Theme.orange
+                        font.pixelSize: Theme.smallSize
+                    }
+                    Label {
+                        text: root.summary(Math.max(1, root.hoveredId))
+                        color: Theme.g70
+                        font.pixelSize: Theme.smallSize
+                    }
                 }
-                Label {
-                    text: root.summary(Math.max(1, root.hoveredId))
-                    color: Theme.g70
-                    font.pixelSize: Theme.smallSize
+                WorkspaceMap {
+                    id: map
+                    workspace: root.workspaces[root.hoveredId] ?? null
                 }
             }
         }

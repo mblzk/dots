@@ -11,6 +11,10 @@ Singleton {
 
     property bool paused: false
     property int waiting: 0
+    // Closed notifications, newest first: { id, app, summary, body, critical, time (ms) }.
+    // Read only while something shows them.
+    property var history: []
+    property bool historyActive: false
 
     property int _pendingToggles: 0
 
@@ -21,7 +25,46 @@ Singleton {
             toggleProc.running = true;
     }
 
+    function clear() {
+        Quickshell.execDetached(["dunstctl", "history-clear"]);
+    }
+
+    function remove(id) {
+        Quickshell.execDetached(["dunstctl", "history-rm", String(id)]);
+    }
+
+    function showAgain(id) {
+        Quickshell.execDetached(["dunstctl", "history-pop", String(id)]);
+    }
+
+    // Bodies may carry the notification spec's markup.
+    function _plain(s) {
+        const names = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'" };
+        return s.replace(/<br\s*\/?>/gi, "\n").replace(/<\/?(b|i|u|a|img)\b[^>]*>/gi, "").replace(/&(?:#(\d+)|(\w+));/g, (m, code, name) => code ? String.fromCodePoint(Number(code)) : names[name] ?? m).trim();
+    }
+
+    function _readHistory(json) {
+        try {
+            history = JSON.parse(json).data[0].map(n => ({
+                        id: n.id.data,
+                        app: n.appname.data,
+                        summary: _plain(n.summary.data),
+                        body: _plain(n.body.data),
+                        critical: n.urgency.data === "CRITICAL",
+                        // Microseconds since boot.
+                        time: Uptime.boot + n.timestamp.data / 1000
+                    }));
+        } catch (err) {
+            history = [];
+        }
+    }
+
+    onHistoryActiveChanged: if (historyActive)
+        historyQuery.running = true
+
     function _onSignal(line) {
+        if (historyActive)
+            settle.restart();
         if (line.includes("is now owned by") || line.includes("is owned by")) {
             query.running = true;
             return;
@@ -51,6 +94,21 @@ Singleton {
                 root.paused = p === "true";
                 root.waiting = parseInt(w) || 0;
             }
+        }
+    }
+
+    // One notification closing sends several signals; read once they settle.
+    Timer {
+        id: settle
+        interval: 100
+        onTriggered: historyQuery.running = true
+    }
+
+    Process {
+        id: historyQuery
+        command: ["dunstctl", "history"]
+        stdout: StdioCollector {
+            onStreamFinished: root._readHistory(text)
         }
     }
 

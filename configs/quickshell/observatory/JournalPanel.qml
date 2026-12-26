@@ -12,6 +12,7 @@ SoftPanel {
     property string view: "list"   // list | failed | crashes | upgrade
     property string open: ""
     property bool showMuted: false
+    property int maxRows: 8
     readonly property string scopeName: ({
             boot: "this boot",
             prev: "the previous boot",
@@ -251,14 +252,14 @@ SoftPanel {
             }
         }
         Repeater {
-            model: root.view === "crashes" ? Journal.crashes : root.view === "list" ? root.visibleEntries.slice(0, 8) : []
+            model: root.view === "crashes" ? Journal.crashes : root.view === "list" ? root.visibleEntries.slice(0, root.maxRows) : []
 
             delegate: Entry {}
         }
         Label {
             visible: root.view === "list" || root.view === "crashes"
             Layout.topMargin: 8
-            text: root.view === "crashes" ? (Journal.crashes.length ? "" : "no crashes in " + root.scopeName) : root.visibleEntries.length > 8 ? (root.visibleEntries.length - 8) + " more in " + root.scopeName : root.visibleEntries.length ? "nothing older in " + root.scopeName : Journal.readAt > 0 && Journal.entries.length ? "all read · quiet since " + Qt.formatTime(new Date(Journal.readAt), "hh:mm") : "nothing in " + root.scopeName
+            text: root.view === "crashes" ? (Journal.crashes.length ? "" : "no crashes in " + root.scopeName) : root.visibleEntries.length > root.maxRows ? (root.visibleEntries.length - root.maxRows) + " more in " + root.scopeName : root.visibleEntries.length ? "nothing older in " + root.scopeName : Journal.readAt > 0 && Journal.entries.length ? "all read · quiet since " + Qt.formatTime(new Date(Journal.readAt), "hh:mm") : "nothing in " + root.scopeName
             color: Theme.g25
             font.pixelSize: Theme.smallSize
         }

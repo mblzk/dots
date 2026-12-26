@@ -15,6 +15,15 @@ Singleton {
     property real dayDelta: 0
     // "day" or "night" when the sun doesn't cross the horizon today (polar latitudes).
     property string polar: ""
+    readonly property string lengthText: Math.floor(Math.round(dayLength) / 60) + "h " + String(Math.round(dayLength) % 60).padStart(2, "0") + "m"
+    readonly property string deltaText: {
+        const s = Math.round(Math.abs(dayDelta) * 60);
+        return (dayDelta < 0 ? "−" : "+") + (s >= 60 ? Math.floor(s / 60) + "m " + String(s % 60).padStart(2, "0") + "s" : s + "s");
+    }
+    // The sun's highest point today, and its angle north of the equator in degrees.
+    property real noonMinutes: 720
+    property real declination: 0
+    readonly property real tilt: 23.44
     readonly property bool valid: !isNaN(sunrise.getTime()) && !isNaN(sunset.getTime())
     readonly property real nowMinutes: clock.hours * 60 + clock.minutes
     readonly property bool isDay: {
@@ -33,6 +42,13 @@ Singleton {
         return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
     }
 
+    // Degrees above the horizon at a minute of the local day, for a given declination.
+    function altitude(minutes, declination) {
+        const rad = Math.PI / 180, phi = rad * Caps.lat, dec = rad * declination;
+        const hourAngle = rad * (minutes - noonMinutes) / 4;
+        return Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(hourAngle)) / rad;
+    }
+
     function times(date, lat, lon) {
         const rad = Math.PI / 180, dayMs = 864e5, J1970 = 2440588, J2000 = 2451545;
         const d = date.valueOf() / dayMs - 0.5 + J1970 - J2000;
@@ -49,11 +65,15 @@ Singleton {
         const fromJ = j => new Date((j + 0.5 - J1970) * dayMs);
         if (isNaN(w))
             return {
-                polar: Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) > Math.sin(rad * -0.833) ? "day" : "night"
+                polar: Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) > Math.sin(rad * -0.833) ? "day" : "night",
+                noon: fromJ(transit),
+                declination: dec / rad
             };
         return {
             rise: fromJ(transit - (setJ - transit)),
-            set: fromJ(setJ)
+            set: fromJ(setJ),
+            noon: fromJ(transit),
+            declination: dec / rad
         };
     }
 
@@ -70,6 +90,8 @@ Singleton {
         polar = t.polar ?? "";
         sunrise = t.rise ?? new Date(NaN);
         sunset = t.set ?? new Date(NaN);
+        noonMinutes = minutesOf(t.noon);
+        declination = t.declination;
         const len = d => d.polar ? (d.polar === "day" ? 1440 : 0) : (d.set - d.rise) / 6e4;
         dayLength = len(t);
         dayDelta = dayLength - len(y);

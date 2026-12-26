@@ -9,6 +9,8 @@ Item {
     id: root
 
     property int offset: 0
+    property bool sunRow: true
+    readonly property bool _sunShown: sunRow && (Sun.valid || Sun.polar !== "")
     readonly property date today: clock.date
     readonly property date shown: new Date(today.getFullYear(), today.getMonth() + offset, 1)
     readonly property real weekCol: 34
@@ -45,11 +47,6 @@ Item {
         const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
         t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
         return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7);
-    }
-
-    function dur(m) {
-        m = Math.round(m);
-        return Math.floor(m / 60) + "h " + String(m % 60).padStart(2, "0") + "m";
     }
 
     implicitWidth: 304
@@ -223,14 +220,14 @@ Item {
         }
 
         Rectangle {
-            visible: Sun.valid || Sun.polar !== ""
+            visible: root._sunShown
             Layout.fillWidth: true
             Layout.topMargin: 12
             implicitHeight: 1
             color: Theme.g07
         }
         RowLayout {
-            visible: Sun.valid || Sun.polar !== ""
+            visible: root._sunShown
             Layout.fillWidth: true
             Layout.topMargin: 12
             spacing: 10
@@ -250,12 +247,12 @@ Item {
             }
             Label {
                 visible: Sun.valid
-                text: root.dur(Sun.dayLength)
+                text: Sun.lengthText
                 color: Theme.g90
             }
             Label {
                 visible: Sun.valid
-                text: (Sun.dayDelta >= 0 ? "+" : "−") + Math.abs(Sun.dayDelta).toFixed(0) + "m"
+                text: Sun.deltaText
                 color: Theme.g45
             }
         }

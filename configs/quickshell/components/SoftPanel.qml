@@ -1,8 +1,8 @@
 import QtQuick
 import qs
 
-// The observatory's panel: a faint surface with corner ticks, so it recedes into the
-// wallpaper instead of sitting on it like the dropdowns do.
+// The observatory's panel: a see-through surface with corner ticks, so it recedes into the
+// wallpaper, but dense enough that text stays readable over its bright parts.
 Item {
     id: root
 
@@ -14,7 +14,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: Qt.rgba(4 / 255, 7 / 255, 15 / 255, 0.3)
+        color: Qt.rgba(4 / 255, 7 / 255, 15 / 255, 0.76)
     }
 
     Repeater {

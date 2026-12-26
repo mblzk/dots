@@ -114,4 +114,12 @@ PanelWindow {
         open: Popups.isOpen("pwr", bar.screen.name)
         onDismissed: Popups.dismiss("pwr")
     }
+
+    NoticesPopup {
+        screen: bar.screen
+        target: status.noticesItem
+        keepOpenFor: [bar]
+        open: Popups.isOpen("notices", bar.screen.name)
+        onDismissed: Popups.dismiss("notices")
+    }
 }

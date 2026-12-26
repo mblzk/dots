@@ -12,6 +12,7 @@ RowLayout {
     readonly property alias memItem: mem
     readonly property alias netItem: net
     readonly property alias pwrItem: pwr
+    readonly property alias noticesItem: notices
 
     signal toggle(string name)
 
@@ -161,8 +162,11 @@ RowLayout {
     }
 
     BarItem {
+        id: notices
         clickable: true
-        onClicked: Dunst.toggle()
+        open: Popups.isOpen("notices", root.screenName)
+        // Right click pauses without opening the list.
+        onClicked: button => button === Qt.RightButton ? Dunst.toggle() : root.toggle("notices")
 
         Label {
             icon: true
