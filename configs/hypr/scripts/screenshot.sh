@@ -26,4 +26,4 @@ esac
 if command -v wl-copy >/dev/null; then
     wl-copy < "$file"
 fi
-notify-send -a "Screenshot" -i "$file" -r 910 "Screenshot saved" "$file"
+notify-send -a "Screenshot" -i "$file" "Screenshot saved" "${file##*/}"

@@ -9,7 +9,7 @@ program that config starts or binds keys to:
 | hyprpaper | wallpapers: a random one at login, another every 30 minutes (`hyprpaper.conf`) |
 | swayidle | lock before suspend (`before-sleep` only, no idle timeout) |
 | slurp, grim, wl-clipboard | `scripts/screenshot.sh` (region/full, copied to the clipboard) |
-| libnotify | `notify-send` for volume, brightness and screenshot notifications |
+| libnotify | `notify-send` for screenshot notifications |
 | alsa-utils | `amixer` for the volume keys |
 | easyeffects | audio effects service started at login |
 | networkmanager, network-manager-applet | networking and the `nm-applet` tray icon |

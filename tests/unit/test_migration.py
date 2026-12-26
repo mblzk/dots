@@ -36,6 +36,7 @@ RENAMED_COLLECTIONS = {"archgraphical": "desktop"}
 FIXED_PACKAGES = {"anyrun": ("aur", "anyrun-git")}  # there is no "anyrun" in the Arch repos
 GAINED_CONFIG = {"zsh"}
 NEW_PACKS = {"git", "sddm"}
+RETIRED = {"dunst"}  # Quickshell shows notifications
 
 
 class TestMigration(unittest.TestCase):
@@ -49,6 +50,9 @@ class TestMigration(unittest.TestCase):
 
     def test_every_old_package_entry_has_a_pack(self) -> None:
         for name, entry in self.old["packages"].items():
+            if name in RETIRED:
+                self.assertNotIn(name, self.repo.packs)
+                continue
             with self.subTest(entry=name):
                 pack = self.repo.packs[FOLDED_INTO.get(name, name)]
                 packages = pack.packages or {}
@@ -69,7 +73,7 @@ class TestMigration(unittest.TestCase):
                     self.assertNotIn("deps", self.repo.collections)
                     continue
                 new = expand_collection(self.repo, RENAMED_COLLECTIONS.get(name, name))
-                self.assertEqual(sorted(set(new) - NEW_PACKS), sorted(members))
+                self.assertEqual(sorted(set(new) - NEW_PACKS), sorted(set(members) - RETIRED))
 
     def test_hyprland_runtime_dependencies(self) -> None:
         pk = self.repo.packs["hyprland"].packages or {}

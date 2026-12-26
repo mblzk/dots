@@ -8,6 +8,14 @@ Singleton {
     property string open: ""
     property string screen: ""
 
+    Connections {
+        target: Quickshell
+        function onScreensChanged() {
+            if (!Quickshell.screens.some(s => s.name === screen))
+                open = "";
+        }
+    }
+
     function toggle(name, screenName) {
         if (open === name && screen === screenName) {
             open = "";

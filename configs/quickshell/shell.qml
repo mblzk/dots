@@ -63,11 +63,6 @@ ShellRoot {
         value: Battery.available && (Popups.open === "pwr" || root.observatoryShown)
     }
     Binding {
-        target: Dunst
-        property: "historyActive"
-        value: Popups.open === "notices"
-    }
-    Binding {
         target: Journal
         property: "active"
         value: root.observatoryShown
@@ -98,6 +93,10 @@ ShellRoot {
 
         function devices(): void {
             Devices.toggle();
+        }
+
+        function level(name: string, percent: int): void {
+            Level.show(name, percent);
         }
 
         function state(): string {
@@ -147,9 +146,11 @@ ShellRoot {
                 sampler: {
                     interval: Sampler.interval
                 },
-                dunst: {
-                    paused: Dunst.paused,
-                    waiting: Dunst.waiting
+                notices: {
+                    paused: Notices.paused,
+                    waiting: Notices.waiting,
+                    live: Notices.live.length,
+                    past: Notices.past.length
                 }
             });
         }

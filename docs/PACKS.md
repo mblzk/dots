@@ -16,7 +16,7 @@ Do not edit by hand; `./dots docs --check` fails when this file is stale.
 
 | Collection | Packs | Description |
 |---|---|---|
-| desktop | nvim, kitty, ranger, git, zsh, sddm, hyprland, anyrun, dunst, quickshell, swaylock | The full Hyprland desktop (was 'archgraphical'; the old 'deps' collection is part of the hyprland pack) |
+| desktop | nvim, kitty, ranger, git, zsh, sddm, hyprland, anyrun, quickshell, swaylock | The full Hyprland desktop (was 'archgraphical'; the old 'deps' collection is part of the hyprland pack) |
 | minimal | nvim, kitty, ranger | Editor, terminal and file manager |
 | server | git, nvim, ranger, zsh | Headless machines: git, editor, file manager, shell |
 
@@ -41,21 +41,6 @@ Docs: [packs/anyrun/README.md](../packs/anyrun/README.md)
 Packages: aur: anyrun-git
 
 - link `configs/anyrun` → `~/.config/anyrun`
-
-### dunst
-
-dunst notification daemon configuration
-
-Docs: [packs/dunst/README.md](../packs/dunst/README.md)
-
-| Target | Supported | Packages |
-|---|---|---|
-| arch-laptop | yes | pacman:dunst, pacman:ttf-hack |
-| debian-server | no | not packaged for debian-server (managers apt; pack has pacman) |
-
-Packages: pacman: dunst, ttf-hack
-
-- link `configs/dunst` → `~/.config/dunst`
 
 ### git
 
@@ -121,7 +106,7 @@ Packages: pacman: neovim; apt: neovim
 
 ### quickshell
 
-Quickshell bar, observatory, device manager and polkit agent
+Quickshell bar, notifications, observatory, device manager and polkit agent
 
 Docs: [packs/quickshell/README.md](../packs/quickshell/README.md)
 Requires: hyprland
@@ -135,6 +120,7 @@ Packages: pacman: quickshell, ttf-ibm-plex, ttf-nerd-fonts-symbols-mono, upower
 
 - link `configs/quickshell` → `~/.config/quickshell`
 - link `configs/systemd-user/quickshell.service` → `~/.config/systemd/user/quickshell.service`
+- link `configs/dbus/org.freedesktop.Notifications.service` → `~/.local/share/dbus-1/services/org.freedesktop.Notifications.service`
 - system file `packs/quickshell/system/qs-devctl` → `/usr/local/libexec/qs-devctl` (0755 root:root)
 - system file `packs/quickshell/system/qs-charge-limit` → `/usr/local/libexec/qs-charge-limit` (0755 root:root) (when battery-thresholds)
 - system file `packs/quickshell/system/org.dotfiles.qs.policy` → `/usr/share/polkit-1/actions/org.dotfiles.qs.policy` (0644 root:root)
@@ -144,10 +130,12 @@ Packages: pacman: quickshell, ttf-ibm-plex, ttf-nerd-fonts-symbols-mono, upower
 - user joins group `systemd-journal` (after re-login)
 - replaces xdg_autostart `polkit-kde-authentication-agent-1.desktop` (warn)
 - replaces config_line `~/.config/hypr/hyprland.lua` containing `polkit-kde-authentication-agent-1` (error)
+- replaces package `dunst` (warn)
 - probe `battery-thresholds`: glob_exists `/sys/class/power_supply/*/charge_control_end_threshold`
 - doctor `policy-points-at-helpers` (error): file_contains `/usr/share/polkit-1/actions/org.dotfiles.qs.policy` contains `/usr/local/libexec/qs-devctl`
 - doctor `devctl-action-registered` (error): command `pkaction --action-id org.dotfiles.qs.devctl` — polkit did not pick up the policy; check /usr/share/polkit-1/actions
 - doctor `kde-agent-gone` (warn): process_absent `polkit-kde-authentication-agent-1` — log out and back in so Quickshell can register as the polkit agent
+- doctor `dunst-gone` (warn): process_absent `dunst` — systemctl --user stop dunst; Quickshell takes over at once
 - doctor `bar-running` (warn): process_running `qs` — systemctl --user start quickshell
 - note: log out and back in: Quickshell becomes the polkit agent and the systemd-journal group applies
 - note: if the bar keeps crashing at start: systemctl --user reset-failed quickshell; journalctl --user -u quickshell

@@ -166,18 +166,18 @@ RowLayout {
         clickable: true
         open: Popups.isOpen("notices", root.screenName)
         // Right click pauses without opening the list.
-        onClicked: button => button === Qt.RightButton ? Dunst.toggle() : root.toggle("notices")
+        onClicked: button => button === Qt.RightButton ? Notices.togglePause() : root.toggle("notices")
 
         Label {
             icon: true
-            color: Dunst.paused ? Theme.orange : Theme.g45
-            text: Dunst.paused ? "\u{F009B}" : "\u{F009A}"
+            color: Notices.paused ? Theme.orange : Theme.g45
+            text: Notices.paused ? "\u{F009B}" : "\u{F009A}"
         }
         Label {
-            visible: Dunst.paused && Dunst.waiting > 0
+            visible: Notices.paused && Notices.waiting > 0
             color: Theme.orange
             font.pixelSize: Theme.smallSize
-            text: Dunst.waiting
+            text: Notices.waiting
         }
     }
 }

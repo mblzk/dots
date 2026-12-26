@@ -1,6 +1,6 @@
 schema = 1
 name = "quickshell"
-description = "Quickshell bar, observatory, device manager and polkit agent"
+description = "Quickshell bar, notifications, observatory, device manager and polkit agent"
 requires = ["hyprland"]
 notes = [
     "log out and back in: Quickshell becomes the polkit agent and the systemd-journal group applies",
@@ -17,6 +17,10 @@ dst = "~/.config/quickshell"
 [[link]]
 src = "configs/systemd-user/quickshell.service"
 dst = "~/.config/systemd/user/quickshell.service"
+
+[[link]]
+src = "configs/dbus/org.freedesktop.Notifications.service"
+dst = "~/.local/share/dbus-1/services/org.freedesktop.Notifications.service"
 
 [[unit]]
 name = "quickshell.service"
@@ -70,6 +74,11 @@ file = "~/.config/hypr/hyprland.lua"
 contains = "polkit-kde-authentication-agent-1"
 hint = "remove the polkit-kde exec line; Quickshell is the polkit agent"
 
+[[replaces]]
+kind = "package"
+package = "dunst"
+hint = "Quickshell shows notifications now: sudo pacman -Rns dunst; ./dots uninstall dunst removes its config link"
+
 [[doctor]]
 name = "policy-points-at-helpers"
 check = "file_contains"
@@ -89,6 +98,13 @@ check = "process_absent"
 process = "polkit-kde-authentication-agent-1"
 severity = "warn"
 hint = "log out and back in so Quickshell can register as the polkit agent"
+
+[[doctor]]
+name = "dunst-gone"
+check = "process_absent"
+process = "dunst"
+severity = "warn"
+hint = "systemctl --user stop dunst; Quickshell takes over at once"
 
 [[doctor]]
 name = "bar-running"

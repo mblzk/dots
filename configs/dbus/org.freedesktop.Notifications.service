@@ -1,0 +1,6 @@
+# Starts the bar, the session's notification server, for a notification sent before it is up.
+# Being in the user's own directory, it wins over the file of an installed dunst.
+[D-BUS Service]
+Name=org.freedesktop.Notifications
+Exec=/usr/bin/false
+SystemdService=quickshell.service

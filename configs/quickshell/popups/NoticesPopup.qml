@@ -1,28 +1,31 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs
 import qs.components
 import qs.services
 
-// Notifications dunst has already closed, newest first. An entry expands for its full text,
-// to show it again (which brings back its actions) or to remove it.
+// Notices, newest first; one that has to be dismissed stays on top until it is. An entry expands
+// for its full text, to open what sent it while that is still possible, to show it again or to
+// remove it.
 BarPopup {
     id: root
 
-    property int expandedId: -1
+    property var expandedNotice: null
+    readonly property var notices: Notices.live.filter(n => !n.closing).reverse().concat(Notices.past)
 
     function when(ms) {
         const d = new Date(ms);
         return d.toDateString() === new Date().toDateString() ? Qt.formatTime(d, "hh:mm") : d.toLocaleString(Qt.locale("en_GB"), "ddd hh:mm");
     }
 
-    onOpenChanged: expandedId = -1
+    onOpenChanged: expandedNotice = null
 
     component Notice: Rectangle {
         id: notice
 
         required property var modelData
-        readonly property bool expanded: root.expandedId === modelData.id
+        readonly property bool expanded: root.expandedNotice === modelData
 
         width: ListView.view.width
         implicitHeight: body.implicitHeight + 16
@@ -33,7 +36,7 @@ BarPopup {
             cursorShape: Qt.PointingHandCursor
         }
         TapHandler {
-            onTapped: root.expandedId = notice.expanded ? -1 : notice.modelData.id
+            onTapped: root.expandedNotice = notice.expanded ? null : notice.modelData
         }
 
         ColumnLayout {
@@ -49,7 +52,7 @@ BarPopup {
 
                 Label {
                     Layout.fillWidth: true
-                    text: notice.modelData.app
+                    text: notice.modelData.app + (notice.modelData.count > 1 ? " ×" + notice.modelData.count : "")
                     color: notice.modelData.critical ? Theme.red : Theme.g45
                     font.pixelSize: Theme.smallSize
                     elide: Text.ElideRight
@@ -84,16 +87,24 @@ BarPopup {
                 spacing: 6
 
                 FlatButton {
-                    text: "SHOW AGAIN"
-                    // It appears where this list is.
+                    visible: notice.modelData.canOpen
+                    text: "OPEN"
                     onClicked: {
-                        Dunst.showAgain(notice.modelData.id);
                         root.dismissed();
+                        Notices.open(notice.modelData);
+                    }
+                }
+                FlatButton {
+                    text: "SHOW AGAIN"
+                    // It appears where this list is, so the list has to close first.
+                    onClicked: {
+                        root.dismissed();
+                        Notices.showAgain(notice.modelData);
                     }
                 }
                 FlatButton {
                     text: "REMOVE"
-                    onClicked: Dunst.remove(notice.modelData.id)
+                    onClicked: Notices.remove(notice.modelData)
                 }
             }
         }
@@ -117,10 +128,10 @@ BarPopup {
             }
             Tabs {
                 options: ["show", "pause"]
-                current: Dunst.paused ? "pause" : "show"
+                current: Notices.paused ? "pause" : "show"
                 onPicked: v => {
-                    if ((v === "pause") !== Dunst.paused)
-                        Dunst.toggle();
+                    if ((v === "pause") !== Notices.paused)
+                        Notices.togglePause();
                 }
             }
         }
@@ -133,7 +144,7 @@ BarPopup {
         }
 
         Label {
-            visible: Dunst.history.length === 0
+            visible: root.notices.length === 0
             Layout.topMargin: 6
             Layout.bottomMargin: 6
             text: "no notices"
@@ -148,12 +159,14 @@ BarPopup {
             Layout.preferredHeight: Math.min(contentHeight, 520)
             clip: true
             boundsBehavior: Flickable.StopAtBounds
-            model: Dunst.history
+            model: ScriptModel {
+                values: root.notices
+            }
             delegate: Notice {}
         }
 
         RowLayout {
-            visible: Dunst.history.length > 0
+            visible: Notices.past.length > 0
             Layout.fillWidth: true
             Layout.topMargin: 10
 
@@ -162,7 +175,7 @@ BarPopup {
             }
             FlatButton {
                 text: "CLEAR"
-                onClicked: Dunst.clear()
+                onClicked: Notices.clear()
             }
         }
     }

@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import qs
 import qs.popups
+import qs.services
 
 PanelWindow {
     id: bar
@@ -32,6 +33,7 @@ PanelWindow {
     }
 
     Horizon {
+        opacity: Level.shown && Level.screen === bar.screen.name ? 0 : 1
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
@@ -121,5 +123,15 @@ PanelWindow {
         keepOpenFor: [bar]
         open: Popups.isOpen("notices", bar.screen.name)
         onDismissed: Popups.dismiss("notices")
+    }
+
+    NoticeStack {
+        screen: bar.screen
+        target: status.noticesItem
+    }
+
+    LevelLine {
+        screen: bar.screen
+        screenName: bar.modelData.name
     }
 }
