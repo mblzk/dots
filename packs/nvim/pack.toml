@@ -4,7 +4,6 @@ description = "Neovim editor configuration"
 
 [packages]
 pacman = ["neovim"]
-apt = ["neovim"]
 
 [[link]]
 src = "configs/nvim"

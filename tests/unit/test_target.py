@@ -27,10 +27,10 @@ class TestOsRelease(unittest.TestCase):
 
     def test_id_like_list_is_split(self) -> None:
         sb = Sandbox(self, battery=False)
-        (sb.root / "etc/os-release").write_text('ID=ubuntu\nID_LIKE="ubuntu debian"\n')
+        (sb.root / "etc/os-release").write_text('ID=derived\nID_LIKE="derived other"\n')
         repo, ctx, prober = make(sb)
-        self.assertEqual(os_ids(ctx), ["ubuntu", "debian"])
-        self.assertEqual(detect(repo, prober).id, "debian-server")
+        self.assertEqual(os_ids(ctx), ["derived", "other"])
+        self.assertEqual(detect(repo, prober).id, "other-server")
 
     def test_pinned_probe_values_do_not_affect_detection(self) -> None:
         sb = Sandbox(self)
@@ -65,17 +65,17 @@ class TestResolution(unittest.TestCase):
         self.assertEqual(res.packages, [("pacman", "beta-pkg"), ("aur", "beta-aur")])
 
     def test_missing_manager_key_means_unsupported(self) -> None:
-        res = resolve_pack(self.repo.packs["gamma"], get_target(self.repo, "debian-server"), self.prober)
+        res = resolve_pack(self.repo.packs["gamma"], get_target(self.repo, "other-server"), self.prober)
         self.assertFalse(res.supported)
-        self.assertIn("not packaged for debian-server", res.reason)
+        self.assertIn("not packaged for other-server", res.reason)
 
     def test_empty_list_means_nothing_to_install(self) -> None:
-        res = resolve_pack(self.repo.packs["beta"], get_target(self.repo, "debian-server"), self.prober)
+        res = resolve_pack(self.repo.packs["alpha"], get_target(self.repo, "other-server"), self.prober)
         self.assertTrue(res.supported)
         self.assertEqual(res.packages, [])
 
     def test_override_marks_unsupported(self) -> None:
-        res = resolve_pack(self.repo.packs["qsfull"], get_target(self.repo, "debian-server"), self.prober)
+        res = resolve_pack(self.repo.packs["qsfull"], get_target(self.repo, "other-server"), self.prober)
         self.assertFalse(res.supported)
         self.assertIn("no Wayland session", res.reason)
 
@@ -91,7 +91,7 @@ class TestResolution(unittest.TestCase):
         self.assertEqual(len(res.units), 1)
 
     def test_explicit_unsupported_is_error_collection_is_warning(self) -> None:
-        target = get_target(self.repo, "debian-server")
+        target = get_target(self.repo, "other-server")
         with self.assertRaisesRegex(DotsError, "pack 'gamma'"):
             resolve_selection(self.repo, select(self.repo, ["gamma"], []), target, self.prober)
         packs, warnings = resolve_selection(self.repo, select(self.repo, [], ["all"]), target, self.prober)

@@ -6,8 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 SCHEMA = 1
-MANAGERS = ("pacman", "aur", "apt")
-ROOT_MANAGERS = ("pacman", "apt")
+MANAGERS = ("pacman", "aur")
 # Anything root executes is looked up here, never on the user's PATH.
 SYSTEM_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin"
 PRIV_TOOLS = ("sudo", "run0", "doas")

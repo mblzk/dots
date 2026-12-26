@@ -6,7 +6,3 @@ packs = ["nvim", "kitty", "ranger"]
 description = "The full Hyprland desktop"
 include = ["minimal"]
 packs = ["git", "zsh", "greetd", "hyprland", "anyrun", "quickshell", "swaylock"]
-
-[collections.server]
-description = "Headless machines: git, editor, file manager, shell"
-packs = ["git", "nvim", "ranger", "zsh"]

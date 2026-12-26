@@ -4,4 +4,4 @@ description = "Install only"
 
 [packages]
 pacman = ["zonly-pkg"]
-apt = ["zonly-pkg"]
+aur = []

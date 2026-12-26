@@ -4,7 +4,6 @@ description = "ranger file manager configuration"
 
 [packages]
 pacman = ["ranger"]
-apt = ["ranger"]
 
 [[link]]
 src = "configs/ranger"

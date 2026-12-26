@@ -173,7 +173,7 @@ def run(plan: Plan, prober: Prober, state: State, db: PackageDb) -> list[Result]
             results.append(Result(res.name, c.name, c.severity, ok, "" if ok else detail, c.hint, doc))
         for r in res.replaces:
             if r.kind == "package":
-                installed = r.name in db.pacman | db.apt
+                installed = r.name in db.pacman
                 results.append(Result(res.name, f"replaced package {r.name} removed", r.severity, not installed, "still installed" if installed else "", r.hint))
     return results
 

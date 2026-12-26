@@ -4,7 +4,6 @@ description = "git identity and shared settings"
 
 [packages]
 pacman = ["git"]
-apt = ["git"]
 
 [[link]]
 src = "configs/git/config"

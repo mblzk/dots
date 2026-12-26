@@ -9,8 +9,6 @@ Do not edit by hand; `./dots docs --check` fails when this file is stale.
 |---|---|---|---|---|
 | arch | - | pacman, aur | desktop | abstract (never selected) |
 | arch-laptop | arch | pacman, aur | desktop | os arch, has-battery |
-| debian | - | apt | minimal | abstract (never selected) |
-| debian-server | debian | apt | server | os debian/ubuntu |
 
 ## Collections
 
@@ -18,7 +16,6 @@ Do not edit by hand; `./dots docs --check` fails when this file is stale.
 |---|---|---|
 | desktop | nvim, kitty, ranger, git, zsh, greetd, hyprland, anyrun, quickshell, swaylock | The full Hyprland desktop |
 | minimal | nvim, kitty, ranger | Editor, terminal and file manager |
-| server | git, nvim, ranger, zsh | Headless machines: git, editor, file manager, shell |
 
 ## Global probes
 
@@ -36,7 +33,6 @@ Docs: [packs/anyrun/README.md](../packs/anyrun/README.md)
 | Target | Supported | Packages |
 |---|---|---|
 | arch-laptop | yes | aur:anyrun-git |
-| debian-server | no | not packaged for debian-server (managers apt; pack has aur) |
 
 Packages: aur: anyrun-git
 
@@ -51,9 +47,8 @@ Docs: [packs/git/README.md](../packs/git/README.md)
 | Target | Supported | Packages |
 |---|---|---|
 | arch-laptop | yes | pacman:git |
-| debian-server | yes | apt:git |
 
-Packages: pacman: git; apt: git
+Packages: pacman: git
 
 - link `configs/git/config` → `~/.config/git/config`
 - replaces config_line `~/.gitconfig` containing `[user]` (error)
@@ -68,7 +63,6 @@ Requires: hyprland
 | Target | Supported | Packages |
 |---|---|---|
 | arch-laptop | yes | pacman:greetd, pacman:cage, pacman:quickshell, pacman:kimageformats, pacman:libjxl, pacman:ttf-ibm-plex |
-| debian-server | no | not packaged for debian-server (managers apt; pack has pacman) |
 
 Packages: pacman: greetd, cage, quickshell, kimageformats, libjxl, ttf-ibm-plex
 
@@ -100,7 +94,6 @@ Docs: [packs/hyprland/README.md](../packs/hyprland/README.md)
 | Target | Supported | Packages |
 |---|---|---|
 | arch-laptop | yes | pacman:hyprland, pacman:hyprpaper, pacman:swayidle, pacman:slurp, pacman:grim, pacman:wl-clipboard, pacman:libnotify, pacman:alsa-utils, pacman:easyeffects, pacman:networkmanager, pacman:network-manager-applet, pacman:brightnessctl, pacman:pipewire, pacman:pipewire-alsa, pacman:pipewire-pulse, pacman:wireplumber, pacman:xdg-desktop-portal-hyprland, pacman:xdg-desktop-portal-gtk |
-| debian-server | no | not packaged for debian-server (managers apt; pack has pacman) |
 
 Packages: pacman: hyprland, hyprpaper, swayidle, slurp, grim, wl-clipboard, libnotify, alsa-utils, easyeffects, networkmanager, network-manager-applet, brightnessctl, pipewire, pipewire-alsa, pipewire-pulse, wireplumber, xdg-desktop-portal-hyprland, xdg-desktop-portal-gtk
 
@@ -116,9 +109,8 @@ Docs: [packs/kitty/README.md](../packs/kitty/README.md)
 | Target | Supported | Packages |
 |---|---|---|
 | arch-laptop | yes | pacman:kitty, pacman:ttf-hack |
-| debian-server | yes | apt:kitty, apt:fonts-hack |
 
-Packages: pacman: kitty, ttf-hack; apt: kitty, fonts-hack
+Packages: pacman: kitty, ttf-hack
 
 - link `configs/kitty` → `~/.config/kitty`
 
@@ -131,9 +123,8 @@ Docs: [packs/nvim/README.md](../packs/nvim/README.md)
 | Target | Supported | Packages |
 |---|---|---|
 | arch-laptop | yes | pacman:neovim |
-| debian-server | yes | apt:neovim |
 
-Packages: pacman: neovim; apt: neovim
+Packages: pacman: neovim
 
 - link `configs/nvim` → `~/.config/nvim`
 
@@ -147,7 +138,6 @@ Requires: hyprland
 | Target | Supported | Packages |
 |---|---|---|
 | arch-laptop | yes | pacman:quickshell, pacman:ttf-ibm-plex, pacman:ttf-nerd-fonts-symbols-mono, pacman:upower |
-| debian-server | no | not packaged for debian-server (managers apt; pack has pacman) |
 
 Packages: pacman: quickshell, ttf-ibm-plex, ttf-nerd-fonts-symbols-mono, upower
 
@@ -177,9 +167,8 @@ Docs: [packs/ranger/README.md](../packs/ranger/README.md)
 | Target | Supported | Packages |
 |---|---|---|
 | arch-laptop | yes | pacman:ranger |
-| debian-server | yes | apt:ranger |
 
-Packages: pacman: ranger; apt: ranger
+Packages: pacman: ranger
 
 - link `configs/ranger` → `~/.config/ranger`
 
@@ -192,7 +181,6 @@ Docs: [packs/swaylock/README.md](../packs/swaylock/README.md)
 | Target | Supported | Packages |
 |---|---|---|
 | arch-laptop | yes | pacman:swaylock, pacman:ttf-hack |
-| debian-server | no | not packaged for debian-server (managers apt; pack has pacman) |
 
 Packages: pacman: swaylock, ttf-hack
 
@@ -207,9 +195,8 @@ Docs: [packs/zsh/README.md](../packs/zsh/README.md)
 | Target | Supported | Packages |
 |---|---|---|
 | arch-laptop | yes | pacman:zsh |
-| debian-server | yes | apt:zsh |
 
-Packages: pacman: zsh; apt: zsh
+Packages: pacman: zsh
 
 - link `configs/zsh/zshrc` → `~/.zshrc`
 - note: To make zsh your login shell run: chsh -s /usr/bin/zsh

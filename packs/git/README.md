@@ -8,7 +8,7 @@ Git reads `~/.gitconfig` after this file, so anything for one machine only (cred
 helpers, a work identity) goes there and stays out of the repo.
 
 ## System changes
-- Package: `git` (pacman and apt).
+- Package: `git` (pacman).
 - Symlink `~/.config/git/config` -> `configs/git/config`.
 
 ## Manual steps

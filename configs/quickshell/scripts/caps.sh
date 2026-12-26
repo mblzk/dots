@@ -41,9 +41,7 @@ for h in /sys/class/hwmon/hwmon*; do
     esac
 done
 
-if [ -r /var/log/pacman.log ]; then echo "pkg|pacman|/var/log/pacman.log"
-elif [ -r /var/log/apt/history.log ]; then echo "pkg|apt|/var/log/apt/history.log"
-fi
+[ -r /var/log/pacman.log ] && echo "pkg|/var/log/pacman.log"
 
 for t in "$TERMINAL" kitty foot alacritty wezterm xterm; do
     [ -n "$t" ] && command -v "$t" >/dev/null 2>&1 && { echo "term|$t"; break; }

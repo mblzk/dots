@@ -45,8 +45,6 @@ class Sandbox:
         (self.root / "etc/os-release").write_text(f"ID={os_id}\n")
         (self.root / "etc/group").write_text("root:x:0:\nwheel:x:998:\nsystemd-journal:x:190:\n")
         (self.root / "var/lib/pacman/local").mkdir(parents=True)
-        (self.root / "var/lib/dpkg").mkdir(parents=True)
-        (self.root / "var/lib/dpkg/status").write_text("")
         (self.root / "run/systemd/system").mkdir(parents=True)
         if battery:
             (self.root / "sys/class/power_supply/BAT0").mkdir(parents=True)

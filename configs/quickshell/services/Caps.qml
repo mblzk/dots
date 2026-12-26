@@ -19,7 +19,6 @@ Singleton {
     // [{ index, type, name }]
     property var radios: []
     property string tempPath: ""
-    property string pkgManager: ""
     property string pkgLog: ""
     property string zone: ""
     property string terminal: ""
@@ -55,7 +54,7 @@ Singleton {
     }
 
     function _parse(txt) {
-        let terminal = "", monitor = "", model = "", threads = 0, tempPath = "", pkgManager = "", pkgLog = "", zone = "", lat = NaN, lon = NaN, override = null;
+        let terminal = "", monitor = "", model = "", threads = 0, tempPath = "", pkgLog = "", zone = "", lat = NaN, lon = NaN, override = null;
         const batteries = [], interfaces = [], radios = [], helpers = [];
         for (const line of txt.split("\n")) {
             const f = line.split("|");
@@ -77,8 +76,7 @@ Singleton {
                 tempPath = f[1];
                 break;
             case "pkg":
-                pkgManager = f[1];
-                pkgLog = f[2];
+                pkgLog = f[1];
                 break;
             case "zone": {
                 const c = _iso6709(f[2]);
@@ -109,7 +107,6 @@ Singleton {
         root.interfaces = interfaces;
         root.radios = radios;
         root.tempPath = tempPath;
-        root.pkgManager = pkgManager;
         root.pkgLog = pkgLog;
         root.zone = zone;
         root.terminal = terminal;

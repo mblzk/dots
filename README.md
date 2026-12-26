@@ -26,12 +26,9 @@ cd ~/repos/dotfiles
   Arch with a battery). If detection fails, pass `--target arch-laptop` once; it
   is remembered.
 - Without arguments the target's default collection is used (`desktop` on
-  `arch-laptop`, `server` on `debian-server`). After the first apply, the
-  remembered selection is used.
+  `arch-laptop`). After the first apply, the remembered selection is used.
 - AUR packages are only installed with `--aur`, and need `yay`. Bootstrap yay
   yourself first (see the AUR docs); without it the AUR packages are reported as skipped.
-- Debian/Ubuntu needs python3 ≥ 3.11 (Debian 12+, Ubuntu 24.04+). The
-  `debian-server` target is modelled and tested, but has not been run on a real machine yet.
 - Do not run `dots` as root; it asks for sudo (or run0/doas) when needed.
 
 ## Daily commands
@@ -90,7 +87,6 @@ main checkout.
 
    [packages]                        # a missing manager key = unsupported there
    pacman = ["foot"]                 # [] = nothing to install
-   apt = ["foot"]
    # aur = ["foot-git"]              # only with --aur
 
    [[link]]                          # symlink dst -> repo src
@@ -132,7 +128,7 @@ main checkout.
    hint = "start it with: foo"
    doc = "README.md#troubleshooting"
 
-   [target.debian-server]            # per-target override
+   [target.arch-server]              # per-target override
    unsupported = "no display on servers"
    ```
 

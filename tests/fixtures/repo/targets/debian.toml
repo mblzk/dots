@@ -1,5 +1,0 @@
-id = "debian"
-description = "Debian"
-abstract = true
-managers = ["apt"]
-default_collection = "base"

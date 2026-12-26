@@ -219,7 +219,7 @@ def run_aur_phase(plan: Plan, state: State, say: Say) -> list[str]:
     say(f"AUR: {helper} {' '.join(names)}")
     errors = []
     try:
-        run_tool(plan.ctx, install_argv("aur", helper, names)[0])
+        run_tool(plan.ctx, install_argv(helper, names))
     except DotsError as exc:
         errors.append(str(exc))
     installed = PackageDb(plan.ctx).pacman

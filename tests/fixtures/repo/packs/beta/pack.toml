@@ -7,7 +7,6 @@ notes = "beta note"
 [packages]
 pacman = ["beta-pkg"]
 aur = ["beta-aur"]
-apt = []
 
 [[link]]
 src = "configs/beta/beta.conf"

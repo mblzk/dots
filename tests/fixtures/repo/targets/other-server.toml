@@ -1,0 +1,9 @@
+id = "other-server"
+description = "A server"
+inherits = "other"
+
+[expect]
+os_id = ["other"]
+
+[probe_values]
+has-battery = false

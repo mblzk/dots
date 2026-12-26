@@ -5,7 +5,7 @@ Neovim with the general editor setup in `configs/nvim` (lazy.nvim plugins,
 LSP, keymaps). Linked to `~/.config/nvim`.
 
 ## System changes
-- Package: `neovim` (pacman and apt).
+- Package: `neovim` (pacman).
 - Symlink `~/.config/nvim` -> `configs/nvim`.
 
 ## Manual steps

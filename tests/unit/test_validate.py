@@ -43,7 +43,7 @@ class TestLoad(ManifestCase):
         self.assertEqual(laptop.managers, ("pacman", "aur"))
         self.assertEqual(laptop.default_collection, "all")
         self.assertEqual(laptop.lineage, ("arch-laptop", "arch"))
-        self.assertEqual(repo.targets["debian-server"].probe_values, {"has-battery": False})
+        self.assertEqual(repo.targets["other-server"].probe_values, {"has-battery": False})
 
     def test_full_schema_pack_parses_every_section(self) -> None:
         qs = load_repo(self.repo).packs["qsfull"]
@@ -56,7 +56,7 @@ class TestLoad(ManifestCase):
         self.assertEqual(qs.probes["battery-thresholds"].check, "glob_exists")
         self.assertEqual({c.spec.check for c in qs.doctor}, {"file_contains", "command", "process_absent", "process_running"})
         self.assertEqual([g.name for g in qs.groups], ["systemd-journal"])
-        self.assertEqual(qs.overrides["debian-server"].unsupported, "no Wayland session on servers")
+        self.assertEqual(qs.overrides["other-server"].unsupported, "no Wayland session on servers")
 
     def test_unknown_key_is_an_error(self) -> None:
         self.append("alpha", "colour = 'red'")

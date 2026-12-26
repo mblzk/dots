@@ -9,7 +9,6 @@ from dots.validate import load_repo
 from tests.helpers import BIN, REPO_ROOT, Sandbox
 
 CONFIG_LINKS = ["anyrun", "hypr", "kitty", "nvim", "quickshell", "ranger", "swaylock"]
-DEBIAN_SKIPS = ["greetd", "hyprland", "anyrun", "quickshell", "swaylock"]
 
 
 def all_arch_packages() -> list[str]:
@@ -74,39 +73,6 @@ class TestArchLaptop(unittest.TestCase):
         self.assertEqual(res.code, 1, "without --repo the links point into another checkout")
         self.assertIn(f"your links point into another checkout ({main})", res.err)
         self.assertFalse(self.sb.state.exists())
-
-
-class TestDebianServer(unittest.TestCase):
-    def setUp(self) -> None:
-        self.sb = Sandbox(self, repo=None, os_id="debian", battery=False)
-
-    def test_default_server_collection(self) -> None:
-        res = self.sb.run("plan")
-        self.assertEqual(res.code, 2, res.out + res.err)
-        self.assertIn("target: debian-server (detected)", res.out)
-        self.assertIn("packs:  git nvim ranger zsh (default collection server)", res.out)
-        for pkg in ("neovim", "ranger", "zsh"):
-            self.assertIn(f"+ apt {pkg}", res.out)
-        self.assertNotIn("pacman", res.out)
-
-    def test_desktop_collection_reports_debian_skips(self) -> None:
-        res = self.sb.run("plan", "-c", "desktop")
-        self.assertEqual(res.code, 2, res.out + res.err)
-        for pack in DEBIAN_SKIPS:
-            self.assertIn(f"warning: skip {pack}: not packaged for debian-server", res.out)
-        self.assertIn("+ apt kitty", res.out)
-        self.assertIn("+ link ~/.config/kitty -> configs/kitty", res.out)
-        self.assertNotIn("~/.config/hypr", res.out)
-
-    def test_explicit_unsupported_pack_is_an_error(self) -> None:
-        res = self.sb.run("plan", "hyprland")
-        self.assertEqual(res.code, 1)
-        self.assertIn("pack 'hyprland' is not packaged for debian-server", res.err)
-
-    def test_apply_with_apt(self) -> None:
-        self.assertEqual(self.sb.run("apply", "--yes").code, 0)
-        self.assertEqual(self.sb.calls_of("apt-get")[1][-5:], ["--", "git", "neovim", "ranger", "zsh"])
-        self.assertEqual(self.sb.run("plan").code, 0)
 
 
 class TestShim(unittest.TestCase):

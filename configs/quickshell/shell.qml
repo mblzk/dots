@@ -138,7 +138,6 @@ ShellRoot {
                     interfaces: Caps.interfaces,
                     radios: Caps.radios,
                     tempPath: Caps.tempPath,
-                    pkgManager: Caps.pkgManager,
                     zone: Caps.zone,
                     lat: Caps.lat,
                     lon: Caps.lon

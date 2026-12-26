@@ -219,7 +219,7 @@ Singleton {
 
     Process {
         id: upgrades
-        command: ["sh", Quickshell.shellDir + "/scripts/upgrade-info.sh", Caps.pkgLog, Caps.pkgManager]
+        command: ["sh", Quickshell.shellDir + "/scripts/upgrade-info.sh", Caps.pkgLog]
         stdout: StdioCollector {
             onStreamFinished: {
                 const u = {

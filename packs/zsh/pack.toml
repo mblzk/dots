@@ -5,7 +5,6 @@ notes = ["To make zsh your login shell run: chsh -s /usr/bin/zsh"]
 
 [packages]
 pacman = ["zsh"]
-apt = ["zsh"]
 
 [[link]]
 src = "configs/zsh/zshrc"

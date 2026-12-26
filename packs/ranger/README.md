@@ -4,7 +4,7 @@
 The ranger file manager with the file-opening rules in `configs/ranger/rifle.conf`.
 
 ## System changes
-- Package: `ranger` (pacman and apt).
+- Package: `ranger` (pacman).
 - Symlink `~/.config/ranger` -> `configs/ranger`.
 
 ## Manual steps

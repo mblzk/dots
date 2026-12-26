@@ -206,18 +206,15 @@ class TestSystemdUnits(RootCase):
         self.assertIn("qs-charge-limit.service has no [Install] section", res.out)
 
 
-class TestDebian(RootCase):
+class TestOtherTarget(RootCase):
     def setUp(self) -> None:
-        self.sb = Sandbox(self, os_id="debian", battery=False)
+        self.sb = Sandbox(self, os_id="other", battery=False)
 
-    def test_apt_install_and_skip_report(self) -> None:
+    def test_skips_are_reported(self) -> None:
         out = self.apply("-c", "all")
-        self.assertIn("warning: skip qsfull: unsupported on debian-server", out)
-        self.assertIn("warning: skip gamma: not packaged for debian-server", out)
-        self.assertEqual(self.sb.calls_of("apt-get")[0], ["apt-get", "update"])
-        self.assertEqual(self.sb.calls_of("apt-get")[1][-3:], ["--", "alpha-deb", "zonly-pkg"])
+        self.assertIn("warning: skip qsfull: unsupported on other-server", out)
+        self.assertIn("warning: skip gamma: not packaged for other-server", out)
         self.assertEqual(self.sb.calls_of("pacman"), [])
-        self.assertEqual(self.sb.run("plan").code, 0)
 
 
 if __name__ == "__main__":

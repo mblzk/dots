@@ -25,7 +25,6 @@ if ! python_ok; then
     os_id=$(grep -E '^ID=' /etc/os-release 2>/dev/null | head -n1 | cut -d= -f2 | tr -d '"' || true)
     case "$os_id" in
         arch) cmd=(pacman -S --needed python) ;;
-        debian | ubuntu) cmd=(apt-get install python3) ;;
         *) echo "dots: needs python3 >= 3.11; install it with your package manager" >&2; exit 1 ;;
     esac
     if [[ -z $DOTS_PRIV ]]; then

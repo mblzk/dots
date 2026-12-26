@@ -5,7 +5,7 @@ zsh with the config in `configs/zsh/zshrc`: history, completion, aliases and `PA
 Settings for one machine only go in `~/.zshrc.local`, which it reads last.
 
 ## System changes
-- Package: `zsh` (pacman and apt).
+- Package: `zsh` (pacman).
 - Symlink `~/.zshrc` -> `configs/zsh/zshrc`. An existing file is backed up first.
 
 ## Manual steps

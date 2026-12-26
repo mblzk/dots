@@ -1,10 +1,10 @@
 schema = 1
 name = "alpha"
-description = "Directory link with packages on both distros"
+description = "Directory link with packages on one target"
 
 [packages]
 pacman = ["alpha-pkg"]
-apt = ["alpha-deb"]
+aur = []
 
 [[link]]
 src = "configs/alpha"

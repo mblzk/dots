@@ -76,5 +76,5 @@ process = "qs"
 severity = "warn"
 hint = "start it with: qs"
 
-[target.debian-server]
+[target.other-server]
 unsupported = "no Wayland session on servers"

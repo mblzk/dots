@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .model import ROOT_MANAGERS, Ctx, Target
+from .model import Ctx, Target
 from .observe import group_member, inspect, invoking_user, parent_in_repo, sha256_bytes, sha256_file, unit_enabled
 from .pkgmgr import PackageDb
 from .probes import read_text
@@ -126,9 +126,9 @@ class Planner:
 
     def package(self, res: Resolved, manager: str, name: str) -> Action:
         aid = f"pkg:{manager}:{name}"
-        phase = "root" if manager in ROOT_MANAGERS else "aur"
+        phase = "root" if manager == "pacman" else "aur"
         data = {"manager": manager, "name": name}
-        if name in self.db.installed(manager):
+        if name in self.db.pacman:
             return Action("=", "package", res.name, aid, f"{manager} {name}", phase, self.state.item(res.name, aid) is None, data=data)
         note = "needs apply --aur" if phase == "aur" else ""
         return Action("+", "package", res.name, aid, f"{manager} {name}", phase, note=note, data=data)
@@ -387,7 +387,7 @@ def build_plan(ctx: Ctx, target: Target, packs: list[Resolved], state: State, db
                 actions.append(pl.unit_off(res, r.name, "system" if r.kind == "system_unit" else "user"))
             elif r.kind == "xdg_autostart":
                 actions.append(pl.generated(res, f"~/.config/autostart/{r.name}", AUTOSTART_HIDDEN, plan.errors))
-            elif r.kind == "package" and r.name in db.pacman | db.apt:
+            elif r.kind == "package" and r.name in db.pacman:
                 plan.warnings.append(f"{res.name}: replaced package {r.name!r} is still installed; remove it yourself")
             elif r.kind == "config_line":
                 text = read_text(ctx.expand(r.name))

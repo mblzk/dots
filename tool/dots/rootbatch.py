@@ -11,8 +11,8 @@ import shlex
 import subprocess
 import sys
 
-from .model import ROOT_MANAGERS, SYSTEM_PATH, Ctx, DotsError, Target
-from .pkgmgr import install_argv, remove_argv, tool_name
+from .model import SYSTEM_PATH, Ctx, DotsError, Target
+from .pkgmgr import install_argv, remove_argv
 from .plan import UNIT_DIRS, Action
 
 HELPERS = r"""set -euo pipefail
@@ -115,15 +115,10 @@ def build_script(actions: list[Action], ctx: Ctx, target: Target, *, sysupgrade:
     owner = not ctx.fake
 
     installs = [a for a in acts if a.kind == "package" and a.op == "+"]
-    for manager in [m for m in target.managers if m in ROOT_MANAGERS]:
-        names = [a for a in installs if a.data["manager"] == manager]
-        if names or (sysupgrade and manager == "pacman"):
-            tool = need_tool(ctx, tool_name(manager, target.aur_helper))
-            for argv in install_argv(manager, tool, [a.data["name"] for a in names], sysupgrade):
-                if argv[-1] == "--":
-                    argv = argv[:-1]
-                lines.append(q(argv))
-            lines += [ok(a.id) for a in names]
+    if installs or (sysupgrade and "pacman" in target.managers):
+        argv = install_argv(need_tool(ctx, "pacman"), [a.data["name"] for a in installs], sysupgrade)
+        lines.append(q(argv[:-1] if argv[-1] == "--" else argv))
+        lines += [ok(a.id) for a in installs]
 
     groups = [a for a in acts if a.kind == "group"]
     if groups:
@@ -172,13 +167,9 @@ def build_script(actions: list[Action], ctx: Ctx, target: Target, *, sysupgrade:
             lines += [q([gpasswd, "-d", a.data["user"], a.data["name"]]), ok(a.id)]
 
     removals = [a for a in acts if a.kind == "package" and a.op == "-"]
-    by_mgr: dict[str, list[Action]] = {}
-    for a in removals:
-        by_mgr.setdefault("apt" if a.data["manager"] == "apt" else "pacman", []).append(a)
-    for manager, group in by_mgr.items():
-        tool = need_tool(ctx, tool_name(manager, target.aur_helper))
-        lines.append(q(remove_argv(manager, tool, [a.data["name"] for a in group])))
-        lines += [ok(a.id) for a in group]
+    if removals:
+        lines.append(q(remove_argv(need_tool(ctx, "pacman"), [a.data["name"] for a in removals])))
+        lines += [ok(a.id) for a in removals]
     return "\n".join(lines) + "\n"
 
 
