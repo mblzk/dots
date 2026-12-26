@@ -17,8 +17,6 @@ program that config starts or binds keys to:
 | pipewire, pipewire-alsa, pipewire-pulse, wireplumber | sound; `amixer` reaches it through pipewire-alsa |
 | xdg-desktop-portal-hyprland, xdg-desktop-portal-gtk | screen sharing and file dialogs for apps |
 
-The old `deps` collection (swayidle, slurp) is folded into this pack.
-
 ## System changes
 - Packages (pacman): hyprland, hyprpaper, swayidle, slurp, grim, wl-clipboard,
   libnotify, alsa-utils, easyeffects, networkmanager, network-manager-applet,

@@ -3,7 +3,7 @@ description = "Editor, terminal and file manager"
 packs = ["nvim", "kitty", "ranger"]
 
 [collections.desktop]
-description = "The full Hyprland desktop (was 'archgraphical'; the old 'deps' collection is part of the hyprland pack)"
+description = "The full Hyprland desktop"
 include = ["minimal"]
 packs = ["git", "zsh", "greetd", "hyprland", "anyrun", "quickshell", "swaylock"]
 

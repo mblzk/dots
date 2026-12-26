@@ -30,7 +30,7 @@ radios, interfaces and the root helpers only show up in the UI when they exist.
   `~/.config/systemd/user/quickshell.service` -> `configs/systemd-user/quickshell.service`
   (enabled as a user unit; Hyprland starts it).
 - Link `~/.local/share/dbus-1/services/org.freedesktop.Notifications.service` ->
-  `configs/dbus/...`: a notification sent before the bar is up starts the bar, not dunst.
+  `configs/dbus/...`: a notification sent before the bar is up starts the bar.
 - Root helpers, copied root-owned (never linked) to `/usr/local/libexec`:
   - `qs-devctl`: device power control for the device manager. Runs through pkexec,
     polkit action `org.dotfiles.qs.devctl`, which needs an admin password (cached briefly).
@@ -47,7 +47,6 @@ radios, interfaces and the root helpers only show up in the UI when they exist.
   forgets it.
 - Group `systemd-journal` for the user, so the observatory's journal panel can read
   system and kernel logs (read-only). Takes effect after logging in again.
-- Hides KDE's polkit agent autostart (`~/.config/autostart/...desktop`, `Hidden=true`).
 
 ## Manual steps
 1. `./dots apply` (one sudo prompt).
@@ -55,19 +54,12 @@ radios, interfaces and the root helpers only show up in the UI when they exist.
    the polkit agent, and the journal group applies.
 
 ## Polkit agent
-Only one polkit agent can serve a session. `configs/hypr/hyprland.lua` no longer starts
-`polkit-kde-authentication-agent-1`; if another agent is still running, Quickshell's
+Only one polkit agent can serve a session. If another one is already running, Quickshell's
 registration fails (logged as "An authentication agent already exists") until the next
 login. The prompt shows the account polkit asks for, which is root when the user is not
 in an admin group. Escape or CANCEL refuses the request.
 
-## Coming from dunst
-`./dots uninstall dunst` removes the old `~/.config/dunst` link; the package can go with
-`sudo pacman -Rns dunst`.
-
 ## Troubleshooting
-- Notifications still look like dunst: only one program can show them, and dunst got there
-  first. `systemctl --user stop dunst` hands over at once.
 - Bar missing after login: `systemctl --user status quickshell`. If it crashed repeatedly
   at start it hits the start limit; fix the error shown by
   `journalctl --user -u quickshell`, then `systemctl --user reset-failed quickshell` and

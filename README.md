@@ -193,11 +193,3 @@ python3 -m unittest discover -s tests -t . -v && bash -n dots && ./dots docs --c
 The end-to-end tests run against a fake home, root and state dir with stub tools
 from `tests/bin` (`DOTS_BIN_DIR`). `dots` refuses `--root` other than `/` without
 `DOTS_BIN_DIR`, so tests cannot touch the real system.
-
-## Migrating from install.sh
-
-`config.json` is gone, and `install.sh` is a stub that only points here. Every old entry became a pack,
-`archgraphical` is now `desktop`, the old `deps` collection (swayidle, slurp) is
-part of the `hyprland` pack together with its other runtime dependencies, and
-anyrun now installs `anyrun-git` from the AUR. On a machine set up by the old
-script, the first `./dots apply` adopts the existing links without touching them.

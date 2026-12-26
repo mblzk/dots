@@ -64,21 +64,6 @@ name = "systemd-journal"
 check = "glob_exists"
 path = "/sys/class/power_supply/*/charge_control_end_threshold"
 
-[[replaces]]
-kind = "xdg_autostart"
-entry = "polkit-kde-authentication-agent-1.desktop"
-
-[[replaces]]
-kind = "config_line"
-file = "~/.config/hypr/hyprland.lua"
-contains = "polkit-kde-authentication-agent-1"
-hint = "remove the polkit-kde exec line; Quickshell is the polkit agent"
-
-[[replaces]]
-kind = "package"
-package = "dunst"
-hint = "Quickshell shows notifications now: sudo pacman -Rns dunst; ./dots uninstall dunst removes its config link"
-
 [[doctor]]
 name = "policy-points-at-helpers"
 check = "file_contains"
@@ -91,20 +76,6 @@ name = "devctl-action-registered"
 check = "command"
 argv = ["pkaction", "--action-id", "org.dotfiles.qs.devctl"]
 hint = "polkit did not pick up the policy; check /usr/share/polkit-1/actions"
-
-[[doctor]]
-name = "kde-agent-gone"
-check = "process_absent"
-process = "polkit-kde-authentication-agent-1"
-severity = "warn"
-hint = "log out and back in so Quickshell can register as the polkit agent"
-
-[[doctor]]
-name = "dunst-gone"
-check = "process_absent"
-process = "dunst"
-severity = "warn"
-hint = "systemctl --user stop dunst; Quickshell takes over at once"
 
 [[doctor]]
 name = "bar-running"

@@ -16,7 +16,7 @@ Do not edit by hand; `./dots docs --check` fails when this file is stale.
 
 | Collection | Packs | Description |
 |---|---|---|
-| desktop | nvim, kitty, ranger, git, zsh, greetd, hyprland, anyrun, quickshell, swaylock | The full Hyprland desktop (was 'archgraphical'; the old 'deps' collection is part of the hyprland pack) |
+| desktop | nvim, kitty, ranger, git, zsh, greetd, hyprland, anyrun, quickshell, swaylock | The full Hyprland desktop |
 | minimal | nvim, kitty, ranger | Editor, terminal and file manager |
 | server | git, nvim, ranger, zsh | Headless machines: git, editor, file manager, shell |
 
@@ -161,14 +161,9 @@ Packages: pacman: quickshell, ttf-ibm-plex, ttf-nerd-fonts-symbols-mono, upower
 - unit `quickshell.service` (user, enable)
 - unit `qs-charge-limit.service` (system, enable) (when battery-thresholds)
 - user joins group `systemd-journal` (after re-login)
-- replaces xdg_autostart `polkit-kde-authentication-agent-1.desktop` (warn)
-- replaces config_line `~/.config/hypr/hyprland.lua` containing `polkit-kde-authentication-agent-1` (error)
-- replaces package `dunst` (warn)
 - probe `battery-thresholds`: glob_exists `/sys/class/power_supply/*/charge_control_end_threshold`
 - doctor `policy-points-at-helpers` (error): file_contains `/usr/share/polkit-1/actions/org.dotfiles.qs.policy` contains `/usr/local/libexec/qs-devctl`
 - doctor `devctl-action-registered` (error): command `pkaction --action-id org.dotfiles.qs.devctl` — polkit did not pick up the policy; check /usr/share/polkit-1/actions
-- doctor `kde-agent-gone` (warn): process_absent `polkit-kde-authentication-agent-1` — log out and back in so Quickshell can register as the polkit agent
-- doctor `dunst-gone` (warn): process_absent `dunst` — systemctl --user stop dunst; Quickshell takes over at once
 - doctor `bar-running` (warn): process_running `qs` — systemctl --user start quickshell
 - note: log out and back in: Quickshell becomes the polkit agent and the systemd-journal group applies
 - note: if the bar keeps crashing at start: systemctl --user reset-failed quickshell; journalctl --user -u quickshell
