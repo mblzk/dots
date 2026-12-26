@@ -9,7 +9,7 @@ import "shapes.js" as Shapes
 
 // The desktop's power button. Opening it draws a constellation upwards, one star per action,
 // mildest nearest; what ends the session has to be held. One small surface throughout: it
-// waits on the background layer and moves to the overlay layer while open, so the button
+// waits on the bottom layer and moves to the overlay layer while open, so the button
 // itself can turn into something else, a different shape each time, and back.
 PanelWindow {
     id: root
@@ -89,7 +89,8 @@ PanelWindow {
         morph.start();
     }
 
-    WlrLayershell.layer: raised ? WlrLayer.Overlay : WlrLayer.Background
+    // Not Background: hyprpaper is there, and whichever starts last covers the other.
+    WlrLayershell.layer: raised ? WlrLayer.Overlay : WlrLayer.Bottom
     WlrLayershell.namespace: "quickshell-power"
     exclusionMode: ExclusionMode.Ignore
     anchors {

@@ -39,7 +39,7 @@ PanelWindow {
     }
     color: "transparent"
     visible: level > 0
-    // Input only over the panels; the power button on the background layer stays clickable.
+    // Input only over the panels; the power button, on the same layer, stays clickable.
     mask: Region {
         Region {
             item: system
