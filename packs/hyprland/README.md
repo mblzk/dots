@@ -29,7 +29,7 @@ The old `deps` collection (swayidle, slurp) is folded into this pack.
 
 ## Manual steps
 - If NetworkManager does not manage the network yet: `sudo systemctl enable --now NetworkManager`.
-- Log in to Hyprland from the login screen (the `sddm` pack) or a TTY (`start-hyprland`).
+- Log in to Hyprland from the login screen (the `greetd` pack) or a TTY (`start-hyprland`).
 
 ## Wallpapers
 hyprpaper rotates through every image in `configs/wallpapers`; add or delete files there to

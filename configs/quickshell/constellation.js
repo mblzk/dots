@@ -5,9 +5,13 @@
 
 // Nearest first; the wider step separates what ends the session.
 const STARS = [[-7, -66], [7, -110], [-11, -178], [4, -222], [-4, -266]];
-const LINE = [[0, -Shapes.STEM_FROM], [0, -Shapes.STEM_FROM - Shapes.STEM]].concat(STARS);
 // Where the line starts, clear of the shape the button has become.
 const START = 28;
+
+// The power symbol's stem, then the stars.
+function _line(stars) {
+    return [[0, -Shapes.STEM_FROM], [0, -Shapes.STEM_FROM - Shapes.STEM]].concat(stars);
+}
 
 function _length(points) {
     let sum = 0;
@@ -16,26 +20,26 @@ function _length(points) {
     return sum;
 }
 
-// Distance along LINE to star i.
-function reach(i) {
-    return _length(LINE.slice(0, i + 3));
+// Distance along the line to star i.
+function reach(i, stars = STARS) {
+    return _length(_line(stars).slice(0, i + 3));
 }
 
-// Distance along LINE of its growing end.
-function tip(t) {
-    return Shapes.mix(Shapes.STEM, _length(LINE), Shapes.smooth(t));
+// Distance along the line of its growing end.
+function tip(t, stars = STARS) {
+    return Shapes.mix(Shapes.STEM, _length(_line(stars)), Shapes.smooth(t));
 }
 
 // 0 … 1 as the line arrives at star i.
-function lit(t, i) {
-    return Shapes.part(tip(t), reach(i) - 22, reach(i));
+function lit(t, i, stars = STARS) {
+    return Shapes.part(tip(t, stars), reach(i, stars) - 22, reach(i, stars));
 }
 
-function _span(ctx, from, to) {
+function _span(ctx, line, from, to) {
     let at = 0, drawing = false;
     ctx.beginPath();
-    for (let i = 1; i < LINE.length; i++) {
-        const a = LINE[i - 1], b = LINE[i], len = _length([a, b]);
+    for (let i = 1; i < line.length; i++) {
+        const a = line[i - 1], b = line[i], len = _length([a, b]);
         const u = Math.max(0, (from - at) / len), v = Math.min(1, (to - at) / len);
         if (v > u) {
             const p = Shapes.between(a, b, u), q = Shapes.between(a, b, v);
@@ -51,23 +55,24 @@ function _span(ctx, from, to) {
 }
 
 // s: { t, selected (-1 none), hold (0 … 1), stem, ink, accent, star, line }, the last four as
-// CSS colours. With `stem`, the power symbol's stem is the line's flying end.
+// CSS colours. With `stem`, the power symbol's stem is the line's flying end. `stars` replaces
+// STARS.
 function draw(ctx, s) {
-    const head = tip(s.t), start = s.stem ? Shapes.STEM : START;
+    const stars = s.stars ?? STARS, line = _line(stars), head = tip(s.t, stars), start = s.stem ? Shapes.STEM : START;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
     ctx.lineWidth = 1;
     ctx.strokeStyle = s.line;
-    _span(ctx, start, head);
+    _span(ctx, line, start, head);
     if (s.selected >= 0) {
-        const end = Math.min(head, reach(s.selected));
+        const end = Math.min(head, reach(s.selected, stars));
         ctx.strokeStyle = s.accent;
         ctx.globalAlpha = 0.55;
-        _span(ctx, start, end);
+        _span(ctx, line, start, end);
         ctx.globalAlpha = 1;
         ctx.lineWidth = 3;
-        _span(ctx, start, Shapes.mix(start, end, s.hold));
+        _span(ctx, line, start, Shapes.mix(start, end, s.hold));
     }
 
     if (s.stem && s.t > 0) {
@@ -75,15 +80,15 @@ function draw(ctx, s) {
         ctx.lineWidth = 1.75;
         ctx.strokeStyle = s.ink;
         ctx.globalAlpha = 1 - Shapes.part(s.t, 0.85, 1);
-        _span(ctx, head - Shapes.STEM, head);
+        _span(ctx, line, head - Shapes.STEM, head);
         ctx.globalAlpha = 1;
     }
 
-    for (let i = 0; i < STARS.length; i++) {
-        const [x, y] = STARS[i], on = lit(s.t, i), selected = i === s.selected;
+    for (let i = 0; i < stars.length; i++) {
+        const [x, y] = stars[i], on = lit(s.t, i, stars), selected = i === s.selected;
         if (on === 0)
             continue;
-        const flash = s.t < 1 ? Math.sin(Shapes.part(head, reach(i) - 8, reach(i) + 60) * Math.PI) : 0;
+        const flash = s.t < 1 ? Math.sin(Shapes.part(head, reach(i, stars) - 8, reach(i, stars) + 60) * Math.PI) : 0;
         Shapes.dot(ctx, x, y, (selected ? 4 : 3) * on + 1.5 * flash, selected ? s.accent : s.star);
         if (selected) {
             ctx.lineWidth = 1;

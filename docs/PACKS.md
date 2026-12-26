@@ -16,7 +16,7 @@ Do not edit by hand; `./dots docs --check` fails when this file is stale.
 
 | Collection | Packs | Description |
 |---|---|---|
-| desktop | nvim, kitty, ranger, git, zsh, sddm, hyprland, anyrun, quickshell, swaylock | The full Hyprland desktop (was 'archgraphical'; the old 'deps' collection is part of the hyprland pack) |
+| desktop | nvim, kitty, ranger, git, zsh, greetd, hyprland, anyrun, quickshell, swaylock | The full Hyprland desktop (was 'archgraphical'; the old 'deps' collection is part of the hyprland pack) |
 | minimal | nvim, kitty, ranger | Editor, terminal and file manager |
 | server | git, nvim, ranger, zsh | Headless machines: git, editor, file manager, shell |
 
@@ -57,6 +57,39 @@ Packages: pacman: git; apt: git
 
 - link `configs/git/config` → `~/.config/git/config`
 - replaces config_line `~/.gitconfig` containing `[user]` (error)
+
+### greetd
+
+Login screen: greetd with a Quickshell greeter (password or fingerprint, no autologin)
+
+Docs: [packs/greetd/README.md](../packs/greetd/README.md)
+Requires: hyprland
+
+| Target | Supported | Packages |
+|---|---|---|
+| arch-laptop | yes | pacman:greetd, pacman:cage, pacman:quickshell, pacman:kimageformats, pacman:libjxl, pacman:ttf-ibm-plex |
+| debian-server | no | not packaged for debian-server (managers apt; pack has pacman) |
+
+Packages: pacman: greetd, cage, quickshell, kimageformats, libjxl, ttf-ibm-plex
+
+- system file `packs/greetd/system/greetd.toml` → `/etc/greetd/dotfiles.toml` (0644 root:root)
+- system file `packs/greetd/system/greetd.service.conf` → `/etc/systemd/system/greetd.service.d/dotfiles.conf` (0644 root:root)
+- system file `packs/greetd/system/greeter-login.pam` → `/etc/pam.d/greeter-login` (0644 root:root)
+- system file `packs/greetd/system/greeter.sh` → `/usr/local/libexec/greeter` (0755 root:root)
+- system file `packs/greetd/system/greeter/shell.qml` → `/usr/local/share/greeter/shell.qml` (0644 root:root)
+- system file `packs/greetd/system/greeter/Greeter.qml` → `/usr/local/share/greeter/Greeter.qml` (0644 root:root)
+- system file `packs/greetd/system/greeter/Login.qml` → `/usr/local/share/greeter/Login.qml` (0644 root:root)
+- system file `packs/greetd/system/greeter/Drift.qml` → `/usr/local/share/greeter/Drift.qml` (0644 root:root)
+- system file `packs/greetd/system/greeter/PowerMenu.qml` → `/usr/local/share/greeter/PowerMenu.qml` (0644 root:root)
+- system file `configs/quickshell/Theme.qml` → `/usr/local/share/greeter/Theme.qml` (0644 root:root)
+- system file `configs/quickshell/shapes.js` → `/usr/local/share/greeter/shapes.js` (0644 root:root)
+- system file `configs/quickshell/constellation.js` → `/usr/local/share/greeter/constellation.js` (0644 root:root)
+- system file `configs/wallpapers/over-the-shoulder.jxl` → `/usr/local/share/greeter/wallpaper.jxl` (0644 root:root)
+- unit `greetd.service` (system, enable)
+- doctor `no-autologin` (error): file_not_contains `/etc/greetd/dotfiles.toml` contains `[initial_session]` — ./dots apply greetd puts back the config without it
+- doctor `keyboard-layout` (warn): file_contains `/etc/vconsole.conf` contains `XKBLAYOUT=` — the login screen falls back to a US keyboard; set yours with: localectl set-x11-keymap LAYOUT
+- note: reboot to see changes to the login screen
+- note: if it does not work: Ctrl+Alt+F3, log in, and see packs/greetd/README.md#troubleshooting
 
 ### hyprland
 
@@ -154,25 +187,6 @@ Docs: [packs/ranger/README.md](../packs/ranger/README.md)
 Packages: pacman: ranger; apt: ranger
 
 - link `configs/ranger` → `~/.config/ranger`
-
-### sddm
-
-SDDM login screen (always asks for the password)
-
-Docs: [packs/sddm/README.md](../packs/sddm/README.md)
-
-| Target | Supported | Packages |
-|---|---|---|
-| arch-laptop | yes | pacman:sddm |
-| debian-server | no | not packaged for debian-server (managers apt; pack has pacman) |
-
-Packages: pacman: sddm
-
-- system file `packs/sddm/system/sddm_config.conf` → `/etc/sddm.conf.d/sddm_config.conf` (0644 root:root)
-- system file `packs/sddm/system/theme.conf` → `/etc/sddm.conf.d/theme.conf` (0644 root:root) (when spacer-dark)
-- unit `sddm.service` (system, enable)
-- probe `spacer-dark`: path_exists `/usr/share/sddm/themes/spacer-dark/Main.qml`
-- doctor `no-autologin` (error): file_not_contains `/etc/sddm.conf.d/sddm_config.conf` contains `[Autologin]` — ./dots apply sddm puts back the config without it
 
 ### swaylock
 

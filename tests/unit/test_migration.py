@@ -35,7 +35,7 @@ FOLDED_INTO = {"swayidle": "hyprland", "slurp": "hyprland"}
 RENAMED_COLLECTIONS = {"archgraphical": "desktop"}
 FIXED_PACKAGES = {"anyrun": ("aur", "anyrun-git")}  # there is no "anyrun" in the Arch repos
 GAINED_CONFIG = {"zsh"}
-NEW_PACKS = {"git", "sddm"}
+NEW_PACKS = {"git", "greetd"}
 RETIRED = {"dunst"}  # Quickshell shows notifications
 
 

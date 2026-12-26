@@ -1,0 +1,11 @@
+[terminal]
+vt = 1
+
+[general]
+# /etc/pam.d/greeter-login
+service = "greeter-login"
+
+[default_session]
+command = "/usr/local/libexec/greeter"
+user = "greeter"
+service = "greeter-login"

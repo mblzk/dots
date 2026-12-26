@@ -30,8 +30,8 @@ class TestUnitEnabled(unittest.TestCase):
         self.assertTrue(self.enabled("a.service"))
 
     def test_alias(self) -> None:
-        self.link("display-manager.service", "/usr/lib/systemd/system/sddm.service")
-        self.assertTrue(self.enabled("sddm.service"))
+        self.link("display-manager.service", "/usr/lib/systemd/system/greetd.service")
+        self.assertTrue(self.enabled("greetd.service"))
         self.assertFalse(self.enabled("gdm.service"))
 
     def test_linked_or_masked_is_not_enabled(self) -> None:
