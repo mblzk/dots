@@ -66,12 +66,16 @@ def unit_dirs(scope: str, ctx: Ctx) -> list[Path]:
 
 
 def unit_enabled(unit: str, scope: str, ctx: Ctx) -> bool:
-    """Enabled means a *.wants/ or *.requires/ symlink exists, as systemctl enable creates."""
+    """Enabled means a symlink systemctl enable creates exists: the unit in a *.wants/ or
+    *.requires/, or an Alias= name for it (display-manager.service -> .../sddm.service)."""
     for base in unit_dirs(scope, ctx):
         if not base.is_dir():
             continue
         for sub in base.iterdir():
             if sub.name.endswith((".wants", ".requires")) and os.path.lexists(sub / unit):
+                return True
+            # The same name would be `systemctl link`, which enables nothing.
+            if sub.is_symlink() and sub.name != unit and os.path.basename(os.readlink(sub)) == unit:
                 return True
     return False
 
