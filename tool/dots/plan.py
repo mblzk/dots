@@ -12,8 +12,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .model import Ctx, Target
-from .observe import group_member, inspect, invoking_user, parent_in_repo, sha256_bytes, sha256_file, unit_enabled
+from .model import Ctx, Target, Unit
+from .observe import group_member, inspect, invoking_user, is_inside, parent_in_repo, processes, sha256_file, unit_enabled
 from .pkgmgr import PackageDb
 from .probes import read_text
 from .state import State
@@ -23,7 +23,6 @@ CHANGE_OPS = "+~!-"
 UNIT_DIRS = ("/etc/systemd/", "/usr/local/lib/systemd/")
 # Membership in these is close to root; adding the user is allowed but always called out.
 PRIVILEGED_GROUPS = {"wheel", "sudo", "root", "adm", "disk", "docker", "lxd", "libvirt", "kvm"}
-AUTOSTART_HIDDEN = b"[Desktop Entry]\nHidden=true\n"
 OP_WORDS = {"+": "create", "~": "update", "!": "replace", "-": "remove"}
 
 
@@ -37,6 +36,7 @@ class Action:
     phase: str
     adopt: bool = False
     note: str = ""
+    done: bool = False
     data: dict[str, Any] = field(default_factory=dict)
 
     @property
@@ -53,6 +53,8 @@ class Plan:
     actions: list[Action] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    hints: list[str] = field(default_factory=list)
+    orphans: list[str] = field(default_factory=list)
 
     def changes(self) -> list[Action]:
         return [a for a in self.actions if a.is_change]
@@ -117,10 +119,6 @@ class Planner:
             return None
         return lines[0], lines[1] if len(lines) > 1 else ""
 
-    def ledger_sha(self, dst_rel: str) -> str | None:
-        entry = self.ledger_entry(dst_rel)
-        return entry[0] if entry else None
-
     def root_backup(self, stamp: str, dst: str) -> str:
         return str(self.ctx.on_root(f"/var/backups/dotfiles/{stamp}{dst}"))
 
@@ -151,35 +149,18 @@ class Planner:
         rec = self.state.item(res.name, aid)
         if not info.exists:
             return Action("+", "link", res.name, aid, label, "user", data=data)
-        if info.is_link and info.realpath == want:
+        # Through a style's symlink into configs/ it is the same config, but it breaks when that style goes.
+        in_other_style = info.is_link and is_inside(info.link_target, ctx.repo / "styles") and info.link_target != str(src)
+        if info.is_link and info.realpath == want and not in_other_style:
             adopt = rec is None or rec.get("target") != want or rec.get("link") != info.link_target
             return Action("=", "link", res.name, aid, label, "user", adopt, data={**data, "observed": info.link_target})
-        if info.is_link and rec is not None and rec.get("link") == info.link_target:
+        if in_other_style or info.is_link and rec is not None and rec.get("link") == info.link_target:
             return Action("~", "link", res.name, aid, label, "user", note=f"was -> {info.link_target}", data=data)
         data = {**data, "backup": True}
         other = other_checkout(info.realpath, src_rel, ctx.repo) if info.is_link else None
         if other:
             data["other_checkout"] = other
         return Action("!", "link", res.name, aid, label, "user", note=f"back up existing {describe(info)}", data=data)
-
-    def generated(self, res: Resolved, dst_rel: str, content: bytes, errors: list[str]) -> Action | None:
-        aid = f"gen:{dst_rel}"
-        dst = self.ctx.expand(dst_rel)
-        label = f"file {dst_rel} (generated)"
-        if parent_in_repo(dst, self.ctx.repo):
-            errors.append(f"{res.name}: refusing {dst_rel}: its parent resolves into the repo")
-            return None
-        sha = sha256_bytes(content)
-        data = {"dst": str(dst), "content": content.decode(), "sha": sha}
-        info = inspect(dst)
-        rec = self.state.item(res.name, aid)
-        if not info.exists:
-            return Action("+", "gen", res.name, aid, label, "user", data=data)
-        if info.kind == "file" and info.sha == sha:
-            return Action("=", "gen", res.name, aid, label, "user", rec is None, data=data)
-        if info.kind == "file" and rec is not None and rec.get("sha") == info.sha:
-            return Action("~", "gen", res.name, aid, label, "user", data={**data, "old": str(dst)})
-        return Action("!", "gen", res.name, aid, label, "user", note=f"back up existing {describe(info)}", data={**data, "backup": True, "old": str(dst)})
 
     def system_file(self, res: Resolved, sf: Any, stamp: str, errors: list[str]) -> Action | None:
         ctx = self.ctx
@@ -189,6 +170,9 @@ class Planner:
         label = f"file {sf.dst} ({sf.mode:04o} {sf.owner}:{sf.group}) <- {sf.src}"
         if src.is_symlink() or not src.is_file():
             errors.append(f"{res.name}: {sf.src} must be a regular file (not a symlink) in {ctx.repo}")
+            return None
+        if not is_inside(src.resolve(), ctx.repo):
+            errors.append(f"{res.name}: {sf.src} leads out of the repo to {src.resolve()}")
             return None
         owner_pkg = self.db.owner_of(sf.dst)
         if owner_pkg:
@@ -228,7 +212,8 @@ class Planner:
         except KeyError:
             return False
 
-    def unit(self, res: Resolved, name: str, scope: str, now: bool, errors: list[str]) -> Action | None:
+    def unit(self, res: Resolved, unit: Unit, errors: list[str]) -> Action | None:
+        name, scope, now = unit.name, unit.scope, unit.now
         aid = f"unit:{scope}:{name}"
         phase = "root" if scope == "system" else "user"
         label = f"enable {'--now ' if now else ''}{name} ({scope})"
@@ -239,7 +224,7 @@ class Planner:
             data["ledger"] = self.unit_ledger(name)
         text = self.unit_text(res, name, scope)
         if text is not None and "[Install]" not in (line.strip() for line in text.splitlines()):
-            errors.append(f"{res.name}: {name} has no [Install] section, so it cannot be enabled; set enable = false")
+            errors.append(f"{res.name}: {name} has no [Install] section, so it cannot be enabled")
             return None
         return Action("+", "unit", res.name, aid, label, phase, data=data)
 
@@ -273,14 +258,6 @@ class Planner:
             return Action("=", "group", res.name, aid, label, "root", self.state.item(res.name, aid) is None, data=data)
         return Action("+", "group", res.name, aid, label, "root", note="takes effect after re-login", data=data)
 
-    def unit_off(self, res: Resolved, name: str, scope: str) -> Action:
-        aid = f"unit-off:{scope}:{name}"
-        phase = "root" if scope == "system" else "user"
-        data = {"name": name, "scope": scope}
-        if unit_enabled(name, scope, self.ctx):
-            return Action("-", "unit-off", res.name, aid, f"disable --now {name} ({scope}, replaced)", phase, data=data)
-        return Action("=", "unit-off", res.name, aid, f"{name} ({scope}) not enabled", phase, self.state.item(res.name, aid) is None, data=data)
-
     def removal(self, pack: str, aid: str, rec: dict[str, Any], *, force: bool, remove_packages: bool = False, declared_elsewhere: bool = False) -> Action:
         """Undo one recorded item. '?' means it is only forgotten."""
         kind = rec.get("kind", "")
@@ -300,32 +277,26 @@ class Planner:
             if force:
                 return Action("-", kind, pack, aid, label, "user", note="changed since install; backed up first", data={**data, "stash": True})
             return Action("?", kind, pack, aid, label, "user", note=f"changed since install ({describe(info)}); left alone", data=data)
-        if kind in ("gen", "file"):
+        if kind == "file":
             dst = Path(rec["dst"])
             info = inspect(dst)
-            phase = "root" if kind == "file" else "user"
+            phase = "root"
             label = f"file {ctx.display(dst)}"
             data["expect"] = info.sha or "absent"
-            if kind == "file":
-                data["ledger"] = self.ledger(rec["dst_rel"])
-                entry = self.ledger_entry(rec["dst_rel"])
-                if entry is None:
-                    data["warn"] = f"state lists {rec['dst_rel']} but root has no ledger entry for it; dropped from state, file left alone"
-                    return Action("?", kind, pack, aid, label, phase, note="dots has no root ledger entry for it; left alone", data=data)
-                if restore and restore != entry[1]:
-                    data["warn"] = f"recorded backup for {rec['dst_rel']} is not the one root made; not restoring it"
-                    restore = data["restore"] = ""
+            data["ledger"] = self.ledger(rec["dst_rel"])
+            entry = self.ledger_entry(rec["dst_rel"])
+            if entry is None:
+                data["warn"] = f"state lists {rec['dst_rel']} but root has no ledger entry for it; dropped from state, file left alone"
+                return Action("?", kind, pack, aid, label, phase, note="dots has no root ledger entry for it; left alone", data=data)
+            if restore and restore != entry[1]:
+                data["warn"] = f"recorded backup for {rec['dst_rel']} is not the one root made; not restoring it"
+                restore = data["restore"] = ""
             if not info.exists:
-                if kind == "file":
-                    return Action("-", kind, pack, aid, label, phase, note=("already gone; clear ledger; " + self.restore_note(restore)).rstrip("; "), data=data)
-                if restore:
-                    return Action("-", kind, pack, aid, label, phase, note=self.restore_note(restore), data={**data, "absent": True})
-                return Action("?", kind, pack, aid, label, phase, note="already gone", data=data)
-            installed_sha = self.ledger_sha(rec["dst_rel"]) if kind == "file" else rec.get("sha")
-            if info.sha == rec.get("sha") == installed_sha:
+                return Action("-", kind, pack, aid, label, phase, note=("already gone; clear ledger; " + self.restore_note(restore)).rstrip("; "), data=data)
+            if info.sha == rec.get("sha") == entry[0]:
                 return Action("-", kind, pack, aid, label, phase, note=self.restore_note(restore), data=data)
             if force:
-                stash = self.root_backup(new_stamp(), rec.get("dst_rel", "")) if kind == "file" else True
+                stash = self.root_backup(new_stamp(), rec["dst_rel"])
                 return Action("-", kind, pack, aid, label, phase, note="modified since install; backed up first", data={**data, "stash": stash})
             return Action("?", kind, pack, aid, label, phase, note="modified since install; left alone", data=data)
         if kind == "unit":
@@ -343,9 +314,6 @@ class Planner:
                 data["warn"] = f"state lists system unit {rec['name']} but root has no ledger entry for it; dropped from state, unit left alone"
                 return Action("?", kind, pack, aid, label, phase, note="dots has no root ledger entry for it; left alone", data=data)
             return Action("-", kind, pack, aid, label, phase, note="" if enabled else "already disabled; clear ledger", data=data)
-        if kind == "unit-off":
-            label = f"{rec['name']} ({rec['scope']}) stays disabled"
-            return Action("?", kind, pack, aid, label, "user", note="re-enable it yourself if wanted", data=data)
         if kind == "group":
             label = f"group {rec['name']} for {rec['user']}"
             if rec.get("origin") != "created":
@@ -381,18 +349,7 @@ def build_plan(ctx: Ctx, target: Target, packs: list[Resolved], state: State, db
             if g.name in PRIVILEGED_GROUPS:
                 plan.warnings.append(f"{res.name}: adds you to the privileged group {g.name!r}")
         actions += [pl.system_file(res, sf, plan.stamp, plan.errors) for sf in res.system_files]
-        actions += [pl.unit(res, u.name, u.scope, u.now, plan.errors) for u in res.units if u.enable]
-        for r in res.replaces:
-            if r.kind in ("system_unit", "user_unit"):
-                actions.append(pl.unit_off(res, r.name, "system" if r.kind == "system_unit" else "user"))
-            elif r.kind == "xdg_autostart":
-                actions.append(pl.generated(res, f"~/.config/autostart/{r.name}", AUTOSTART_HIDDEN, plan.errors))
-            elif r.kind == "package" and r.name in db.pacman:
-                plan.warnings.append(f"{res.name}: replaced package {r.name!r} is still installed; remove it yourself")
-            elif r.kind == "config_line":
-                text = read_text(ctx.expand(r.name))
-                if text is not None and r.contains in text:
-                    plan.warnings.append(f"{res.name}: {r.name} still contains {r.contains!r}" + (f" ({r.hint})" if r.hint else ""))
+        actions += [pl.unit(res, u, plan.errors) for u in res.units]
         actions += [pl.link(res, ln.src, ln.dst, plan.errors) for ln in res.links]
         declared = [a for a in actions if a is not None]
         ids = {a.id for a in declared}
@@ -424,13 +381,18 @@ def build_uninstall(ctx: Ctx, target: Target, names: list[str], state: State, db
     return plan
 
 
+def reload_commands(plan: Plan, changed: set[str]) -> list[tuple[str, ...]]:
+    """What makes running programs take up the changed links of these packs."""
+    packs = [r for r in plan.packs if r.name in changed]
+    units = [u.name for r in packs for u in r.units if u.restart]
+    out: list[tuple[str, ...]] = [("systemctl", "--user", "daemon-reload")] if units else []
+    out += [("systemctl", "--user", "try-restart", "--", name) for name in units]
+    running = processes(plan.ctx) if packs else set()
+    return out + [r.run for res in packs for r in res.pack.reloads if r.process in running]
+
+
 def diff_text(action: Action) -> list[str]:
-    if action.kind == "file":
-        new = Path(action.data["src"]).read_text(encoding="utf-8", errors="replace")
-    elif action.kind == "gen":
-        new = action.data["content"]
-    else:
-        return []
+    new = Path(action.data["src"]).read_text(encoding="utf-8", errors="replace")
     dst = Path(action.data["dst"])
     old = read_text(dst) if dst.is_file() and not dst.is_symlink() else ""
     return list(difflib.unified_diff((old or "").splitlines(), new.splitlines(), str(dst), "new", lineterm=""))
@@ -448,7 +410,7 @@ def render(plan: Plan, *, full_diff: bool = False) -> str:
             note = ("adopt; " + note).rstrip("; ")
         line = f"  {a.op} {a.label}" + (f"  ({note})" if note else "")
         out.append(line)
-        if a.op in "~!" and a.kind in ("file", "gen"):
+        if a.op in "~!" and a.kind == "file":
             diff = diff_text(a)
             if full_diff:
                 out += ["      " + d for d in diff]
@@ -456,8 +418,10 @@ def render(plan: Plan, *, full_diff: bool = False) -> str:
                 added = sum(1 for d in diff[2:] if d.startswith("+"))
                 removed = sum(1 for d in diff[2:] if d.startswith("-"))
                 out.append(f"      diff: +{added} -{removed} lines (--full-diff to show)")
-    for w in plan.warnings:
-        out.append(f"warning: {w}")
+    out += [f"then: {' '.join(c)}" for c in reload_commands(plan, {a.pack for a in plan.changes() if a.kind == "link"})]
+    out += [f"hint: {h}" for h in plan.hints]
+    warnings = plan.warnings + [f"pack {p} is installed but no longer in the repo; remove it with: ./dots uninstall {p}" for p in plan.orphans]
+    out += [f"warning: {w}" for w in warnings]
     for e in plan.errors:
         out.append(f"error: {e}")
     counts = {op: sum(1 for a in plan.actions if a.op == op) for op in CHANGE_OPS}
@@ -470,12 +434,10 @@ def record_of(a: Action, origin: str, backup: str = "") -> dict[str, Any]:
     d = a.data
     if a.kind == "link":
         rec = {"kind": "link", "dst": d["dst"], "link": d.get("observed") or d["src"], "target": d["target"]}
-    elif a.kind == "gen":
-        rec = {"kind": "gen", "dst": d["dst"], "sha": d["sha"]}
     elif a.kind == "file":
         rec = {k: d[k] for k in ("dst", "dst_rel", "mode", "owner", "group")} | {"kind": "file", "sha": d["src_sha"]}
-    elif a.kind in ("unit", "unit-off"):
-        rec = {"kind": a.kind, "name": d["name"], "scope": d["scope"]}
+    elif a.kind == "unit":
+        rec = {"kind": "unit", "name": d["name"], "scope": d["scope"]}
     elif a.kind == "package":
         rec = {"kind": "package", "manager": d["manager"], "name": d["name"]}
     elif a.kind == "group":
@@ -493,8 +455,6 @@ def origin_for(a: Action, state: State) -> str:
         return "present" if a.kind == "package" else "adopted"
     if a.op == "!":
         return "replaced"
-    if a.op == "-" and a.kind == "unit-off":
-        return "disabled"
     if a.op == "~":
         old = state.item(a.pack, a.id) or {}
         return old.get("origin", "created")

@@ -1,5 +1,0 @@
-id = "other"
-description = "Another distribution"
-abstract = true
-managers = ["aur"]
-default_collection = "base"

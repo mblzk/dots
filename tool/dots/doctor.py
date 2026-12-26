@@ -4,17 +4,16 @@ from __future__ import annotations
 
 import os
 import stat
-import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from .model import Check, CheckSpec, Ctx, Target
-from .observe import processes, read_groups, unit_enabled
-from .pkgmgr import PackageDb
+from .model import Check, CheckSpec, Ctx
+from .observe import processes, read_groups
 from .plan import Action, Plan
 from .probes import Prober, read_text, run_probe
 from .state import State
 from .target import Resolved
+from .userexec import try_command
 from .validate import PROBE_CHECKS
 
 COMMAND_TIMEOUT = 5
@@ -51,70 +50,34 @@ def path_secure(path: Path, ctx: Ctx) -> tuple[bool, str]:
         cur = cur.parent
 
 
-def run_command(argv: tuple[str, ...], ctx: Ctx) -> tuple[bool, str]:
-    tool = ctx.tool(argv[0])
-    if tool is None:
-        return False, f"{argv[0]} not found"
-    try:
-        proc = subprocess.run([tool, *argv[1:]], env=ctx.child_env(), capture_output=True, text=True, timeout=COMMAND_TIMEOUT)
-    except subprocess.TimeoutExpired:
-        return False, f"timed out after {COMMAND_TIMEOUT}s"
-    if proc.returncode == 0:
-        return True, "exit 0"
-    tail = (proc.stderr or proc.stdout).strip().splitlines()[-1:] or [""]
-    return False, f"exit {proc.returncode} {tail[0]}".rstrip()
-
-
 def run_check(spec: CheckSpec, ctx: Ctx) -> tuple[bool, str]:
     k = spec.check
     if k in PROBE_CHECKS:
         ok = run_probe(spec, ctx)
         return ok, "" if ok else "probe is false"
     path = ctx.expand(spec.path) if spec.path else None
-    if k == "file_mode":
-        assert path is not None
-        try:
-            mode = stat.S_IMODE(path.stat().st_mode)
-        except OSError:
-            return False, "missing"
-        return mode == spec.mode, f"mode {mode:04o}"
     if k == "path_secure":
         assert path is not None
         return path_secure(path, ctx)
-    if k == "file_absent":
-        assert path is not None
-        return not os.path.lexists(path), "present" if os.path.lexists(path) else ""
     if k == "file_not_contains":
         assert path is not None and spec.contains is not None
         text = read_text(path)
         return text is None or spec.contains not in text, f"contains {spec.contains!r}"
-    if k == "unit_enabled":
-        assert spec.unit
-        return unit_enabled(spec.unit, spec.scope, ctx), "not enabled"
-    if k == "unit_active":
-        assert spec.unit
-        user = ["--user"] if spec.scope == "user" else []
-        return run_command(("systemctl", *user, "is-active", "--quiet", "--", spec.unit), ctx)
-    if k in ("process_running", "process_absent"):
+    if k == "process_running":
         assert spec.process
-        running = spec.process in processes(ctx)
-        return running == (k == "process_running"), "running" if running else "not running"
+        return spec.process in processes(ctx), "not running"
     if k == "command":
-        return run_command(spec.argv, ctx)
+        return try_command(ctx, spec.argv, COMMAND_TIMEOUT)
     raise ValueError(k)
 
 
 DRIFT = {
     ("link", "+"): ("error", "missing"),
-    ("link", "~"): ("error", "points at an older checkout"),
+    ("link", "~"): ("error", "points at another checkout or style"),
     ("link", "!"): ("error", "drift: replaced by something else"),
-    ("gen", "+"): ("error", "missing"),
-    ("gen", "~"): ("warn", "outdated"),
-    ("gen", "!"): ("error", "drift: modified outside dots"),
     ("file", "+"): ("error", "missing"),
     ("file", "!"): ("error", "drift: content differs from the repo and from what dots installed"),
     ("unit", "+"): ("error", "not enabled"),
-    ("unit-off", "-"): ("error", "replaced unit is still enabled"),
     ("group", "+"): ("error", "not a member of the group"),
 }
 
@@ -142,22 +105,21 @@ def from_action(a: Action, state: State) -> Result | None:
     return Result(a.pack, name, sev, False, detail, "run: dots plan to see the fix")
 
 
-def explicit_checks(res: Resolved, target: Target, prober: Prober) -> list[Check]:
+def explicit_checks(res: Resolved, prober: Prober) -> list[Check]:
     pack = res.pack
-    out = [c for c in pack.doctor if prober.holds(c.when, target, pack, res.probe_overrides())]
-    for r in res.replaces:
-        if r.kind == "config_line":
-            out.append(Check(f"no '{r.contains}' in {r.name}", CheckSpec("file_not_contains", path=r.name, contains=r.contains), r.severity, r.hint))
+    out = [c for c in pack.doctor if prober.holds(c.when, pack)]
     for sf in res.system_files:
         out.append(Check(f"path_secure {sf.dst}", CheckSpec("path_secure", path=sf.dst), "error", "fix ownership/permissions of the file and its parents"))
     return out
 
 
-def run(plan: Plan, prober: Prober, state: State, db: PackageDb) -> list[Result]:
+def run(plan: Plan, prober: Prober, state: State) -> list[Result]:
     ctx = plan.ctx
     results: list[Result] = []
     for e in plan.errors:
         results.append(Result("-", "manifest/plan", "error", False, e))
+    for p in plan.orphans:
+        results.append(Result(p, "pack", "warn", False, "installed, but no longer in the repo", f"remove it with: ./dots uninstall {p}"))
     for a in plan.actions:
         r = from_action(a, state)
         if r is not None:
@@ -167,14 +129,10 @@ def run(plan: Plan, prober: Prober, state: State, db: PackageDb) -> list[Result]
         if a.kind == "group" and a.op == "=" and groups[a.data["name"]][0] not in os.getgroups():
             results.append(Result(a.pack, f"group {a.data['name']} active in this session", "warn", False, "re-login needed", "log out and back in"))
     for res in plan.packs:
-        for c in explicit_checks(res, plan.target, prober):
+        for c in explicit_checks(res, prober):
             ok, detail = run_check(c.spec, ctx)
             doc = f"packs/{res.name}/{c.doc}" if c.doc else ""
             results.append(Result(res.name, c.name, c.severity, ok, "" if ok else detail, c.hint, doc))
-        for r in res.replaces:
-            if r.kind == "package":
-                installed = r.name in db.pacman
-                results.append(Result(res.name, f"replaced package {r.name} removed", r.severity, not installed, "still installed" if installed else "", r.hint))
     return results
 
 

@@ -1,6 +1,8 @@
 id = "arch-laptop"
 description = "Arch laptop"
-inherits = "arch"
+managers = ["pacman", "aur"]
+aur_helper = "yay"
+default_collection = "all"
 
 [expect]
 os_id = ["arch"]

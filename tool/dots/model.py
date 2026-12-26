@@ -7,6 +7,10 @@ from pathlib import Path
 
 SCHEMA = 1
 MANAGERS = ("pacman", "aur")
+# What configs/ holds: every item has it, and a style replaces only what it has its own version of.
+BASE_STYLE = "base"
+CONFIGS = "configs/"
+README = "README.md"
 # Anything root executes is looked up here, never on the user's PATH.
 SYSTEM_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin"
 PRIV_TOOLS = ("sudo", "run0", "doas")
@@ -40,11 +44,20 @@ class SystemFile:
 
 
 @dataclass(frozen=True)
+class SystemDir:
+    """A folder whose files are copied as root, each with mode 0644."""
+
+    src: str
+    dst: str
+    when: Cond = ()
+
+
+@dataclass(frozen=True)
 class Unit:
     name: str
     scope: str = "system"
-    enable: bool = True
     now: bool = False
+    restart: bool = False
     when: Cond = ()
 
 
@@ -55,17 +68,20 @@ class Group:
 
 
 @dataclass(frozen=True)
+class Reload:
+    """A command that makes a running program take up its changed config."""
+
+    process: str
+    run: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class CheckSpec:
     check: str
     path: str | None = None
     contains: str | None = None
-    mode: int | None = None
-    unit: str | None = None
-    scope: str = "system"
     process: str | None = None
     argv: tuple[str, ...] = ()
-    command: str | None = None
-    ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -79,58 +95,33 @@ class Check:
 
 
 @dataclass(frozen=True)
-class Replace:
-    kind: str
-    name: str
-    contains: str | None = None
-    severity: str = "error"
-    hint: str = ""
-    when: Cond = ()
-
-
-@dataclass(frozen=True)
-class Override:
-    unsupported: str | None = None
-    packages: dict[str, tuple[str, ...]] | None = None
-    links: tuple[Link, ...] | None = None
-    system_files: tuple[SystemFile, ...] | None = None
-    units: tuple[Unit, ...] | None = None
-    probe_values: dict[str, bool] = field(default_factory=dict)
-
-
-@dataclass(frozen=True)
 class Pack:
     name: str
     dir: Path
     description: str = ""
-    docs: str = "README.md"
     requires: tuple[str, ...] = ()
     notes: tuple[str, ...] = ()
     packages: dict[str, tuple[str, ...]] | None = None
     links: tuple[Link, ...] = ()
     system_files: tuple[SystemFile, ...] = ()
+    system_dirs: tuple[SystemDir, ...] = ()
     units: tuple[Unit, ...] = ()
     groups: tuple[Group, ...] = ()
-    replaces: tuple[Replace, ...] = ()
+    reloads: tuple[Reload, ...] = ()
     probes: dict[str, CheckSpec] = field(default_factory=dict)
     doctor: tuple[Check, ...] = ()
-    overrides: dict[str, Override] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
 class Target:
     id: str
     description: str = ""
-    abstract: bool = False
-    inherits: str | None = None
     managers: tuple[str, ...] = ()
     aur_helper: str = "yay"
-    privileged: bool = True
     default_collection: str | None = None
+    style: str = BASE_STYLE
     expect_os: tuple[str, ...] = ()
     expect_probes: tuple[str, ...] = ()
-    probe_values: dict[str, bool] = field(default_factory=dict)
-    lineage: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -142,11 +133,22 @@ class Collection:
 
 
 @dataclass(frozen=True)
+class Style:
+    """Alternatives to configs/ in styles/<name>/, plus the packages they need: pack -> manager -> names."""
+
+    name: str
+    description: str = ""
+    packages: dict[str, dict[str, tuple[str, ...]]] = field(default_factory=dict)
+    problem: str = ""
+
+
+@dataclass(frozen=True)
 class Repo:
     root: Path
     packs: dict[str, Pack]
     collections: dict[str, Collection]
     targets: dict[str, Target]
+    styles: dict[str, Style]
     probes: dict[str, CheckSpec]
 
 

@@ -9,8 +9,9 @@ pacman = ["git"]
 src = "configs/git/config"
 dst = "~/.config/git/config"
 
-[[replaces]]
-kind = "config_line"
-file = "~/.gitconfig"
+[[doctor]]
+name = "identity-not-overridden"
+check = "file_not_contains"
+path = "~/.gitconfig"
 contains = "[user]"
 hint = "it overrides the identity in configs/git/config; remove it with: git config --global --remove-section user"

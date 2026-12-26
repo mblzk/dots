@@ -14,7 +14,7 @@ helpers, a work identity) goes there and stays out of the repo.
 ## Manual steps
 - `touch ~/.gitconfig` on a new machine. `git config --global` writes to that file if it
   exists, and otherwise into this repo's copy.
-- If `~/.gitconfig` has a `[user]` section it wins over this one; `dots` warns about it.
+- If `~/.gitconfig` has a `[user]` section it wins over this one; `./dots doctor` reports it.
 
 ## Troubleshooting
 `git config --show-origin --get user.email` shows which file a value comes from.

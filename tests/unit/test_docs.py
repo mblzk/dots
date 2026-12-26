@@ -14,7 +14,7 @@ class TestDocs(unittest.TestCase):
         self.assertEqual(self.sb.run("docs", "--check").code, 0)
         text = (self.sb.repo / "docs/PACKS.md").read_text()
         self.assertIn("### qsfull", text)
-        self.assertIn("| other-server | no | unsupported on other-server: no Wayland session on servers |", text)
+        self.assertIn("| other-server | no | not packaged for other-server (managers aur; pack has pacman) |", text)
 
     def test_stale_docs_fail_the_check(self) -> None:
         self.sb.run("docs")

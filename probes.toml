@@ -1,9 +1,6 @@
-# Global probes: read-only facts about the machine, usable in `when`,
-# in target `expect.probes` and pinned with `probe_values`.
+# Global probes: read-only facts about the machine, usable in `when`
+# and in a target's `expect.probes`.
 
 [probes.has-battery]
 check = "glob_exists"
 path = "/sys/class/power_supply/BAT*"
-
-[probes.systemd]
-check = "systemd_running"

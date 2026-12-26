@@ -2,25 +2,30 @@
 
 from __future__ import annotations
 
+import os
 import re
 import tomllib
 from pathlib import Path
 from typing import Any
 
 from .model import (
+    BASE_STYLE,
+    CONFIGS,
     MANAGERS,
+    README,
     SCHEMA,
     Check,
     CheckSpec,
     Collection,
-    Group,
     Cond,
+    Group,
     Link,
     ManifestError,
-    Override,
     Pack,
-    Replace,
+    Reload,
     Repo,
+    Style,
+    SystemDir,
     SystemFile,
     Target,
     Unit,
@@ -34,30 +39,19 @@ UNIT_RE = re.compile(r"^[A-Za-z0-9@._-]+\.(service|timer|socket|path)$")
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 COND_RE = re.compile(r"^!?[a-z0-9][a-z0-9_-]*$")
 USER_RE = re.compile(r"^[a-z_][a-z0-9_-]*$")
-ENTRY_RE = re.compile(r"^[A-Za-z0-9._@+-]+\.desktop$")
+PROCESS_RE = re.compile(r"^[A-Za-z0-9._@+-]+$")
 MODE_RE = re.compile(r"^0?[0-7]{3,4}$")
 
 SYSTEM_PREFIXES = ("/etc/", "/usr/local/", "/usr/share/polkit-1/actions/")
 SEVERITIES = ("error", "warn", "info")
-REPLACE_KINDS = ("xdg_autostart", "user_unit", "system_unit", "package", "config_line")
 PROBE_CHECKS = {
     "glob_exists": ("path",),
-    "path_exists": ("path",),
     "file_contains": ("path", "contains"),
-    "command_exists": ("command",),
-    "os_id": ("ids",),
-    "systemd_running": (),
 }
 DOCTOR_CHECKS = {
     **PROBE_CHECKS,
-    "file_mode": ("path", "mode"),
-    "path_secure": ("path",),
-    "file_absent": ("path",),
     "file_not_contains": ("path", "contains"),
-    "unit_enabled": ("unit",),
-    "unit_active": ("unit",),
     "process_running": ("process",),
-    "process_absent": ("process",),
     "command": ("argv",),
 }
 _MISSING = object()
@@ -137,6 +131,8 @@ def read_toml(path: Path) -> dict[str, Any]:
             return tomllib.load(fh)
     except tomllib.TOMLDecodeError as exc:
         raise ManifestError(f"{path}: {exc}") from None
+    except UnicodeDecodeError:
+        raise ManifestError(f"{path}: not UTF-8") from None
     except OSError as exc:
         raise ManifestError(f"{path}: {exc.strerror}") from None
 
@@ -192,7 +188,7 @@ def parse_spec(f: Fields, kinds: dict[str, tuple[str, ...]]) -> CheckSpec:
     if kind not in kinds:
         raise f.err("check", f"unknown check {kind!r} (one of: {', '.join(kinds)})")
     need = kinds[kind]
-    present = {k for k in ("path", "contains", "mode", "unit", "process", "argv", "command", "ids") if k in f.data}
+    present = {k for k in ("path", "contains", "process", "argv") if k in f.data}
     extra = present - set(need)
     if extra:
         raise f.err(", ".join(sorted(extra)), f"not used by check {kind!r}")
@@ -200,24 +196,16 @@ def parse_spec(f: Fields, kinds: dict[str, tuple[str, ...]]) -> CheckSpec:
     if "path" in need:
         path = check_abs_or_home(f, "path", f.str("path"), glob=kind == "glob_exists")
     contains = f.str("contains") if "contains" in need else None
-    mode = parse_mode(f, "mode") if "mode" in need else None
-    unit = f.str("unit", pattern=UNIT_RE) if "unit" in need else None
-    scope = "system"
-    if "unit" in need:
-        scope = f.str("scope", "system")
-        if scope not in ("system", "user"):
-            raise f.err("scope", "must be 'system' or 'user'")
-    process = f.str("process", pattern=re.compile(r"^[A-Za-z0-9._@+-]+$")) if "process" in need else None
-    argv: tuple[str, ...] = ()
-    if "argv" in need:
-        argv = f.strlist("argv")
-        if not argv:
-            raise f.err("argv", "must not be empty")
-    command = f.str("command", pattern=re.compile(r"^[A-Za-z0-9._@+-]+$")) if "command" in need else None
-    ids = f.strlist("ids", NAME_RE) if "ids" in need else ()
-    if "ids" in need and not ids:
-        raise f.err("ids", "must not be empty")
-    return CheckSpec(kind, path, contains, mode, unit, scope, process, argv, command, ids)
+    process = f.str("process", pattern=PROCESS_RE) if "process" in need else None
+    argv = parse_argv(f, "argv") if "argv" in need else ()
+    return CheckSpec(kind, path, contains, process, argv)
+
+
+def parse_argv(f: Fields, key: str) -> tuple[str, ...]:
+    val = f.raw(key)
+    if not isinstance(val, list) or not val or not all(isinstance(v, str) for v in val):
+        raise f.err(key, "expected a list of strings that is not empty")
+    return tuple(val)
 
 
 def parse_probes(f: Fields | None) -> dict[str, CheckSpec]:
@@ -276,6 +264,53 @@ def parse_system_files(fs: list[Fields], repo_root: Path) -> tuple[SystemFile, .
     return tuple(out)
 
 
+def parse_system_dirs(fs: list[Fields], repo_root: Path) -> tuple[SystemDir, ...]:
+    out = []
+    for f in fs:
+        src = check_src(f, "src", f.str("src"), repo_root)
+        dst = check_path(f, "dst", f.str("dst"))
+        if not dst.startswith(SYSTEM_PREFIXES) or dst.endswith("/"):
+            raise f.err("dst", f"dst must be a folder below one of {', '.join(SYSTEM_PREFIXES)}")
+        if not (repo_root / src).is_dir():
+            raise f.err("src", "must be a folder")
+        out.append(SystemDir(src, dst, f.when()))
+        f.done()
+    return tuple(out)
+
+
+def expand_system_dir(sd: SystemDir, src: str, root: Path) -> list[SystemFile]:
+    """One system file per file in src. Symlinks are followed inside the repo, so folders can share files.
+    They become readable for everyone, so anything hidden (.env, .git, an editor's swap file) is refused."""
+    root = root.resolve()
+    out: list[SystemFile] = []
+
+    def walk(path: Path, dst: str, stack: tuple[Path, ...]) -> None:
+        real = path.resolve()
+        shown = path.relative_to(root)
+        if not real.is_relative_to(root):
+            raise ManifestError(f"{shown}: leaves the repo")
+        if real in stack:
+            raise ManifestError(f"{shown}: symlink cycle")
+        rel = str(real.relative_to(root))
+        problem = path_problem(dst) or path_problem(rel)
+        if problem or any(part.startswith(".") for part in (path.name, *rel.split("/"))):
+            raise ManifestError(f"{str(shown)!r}: {problem or 'hidden files are not installed; move it out of the folder'}")
+        if real.is_dir():
+            for child in sorted(real.iterdir()):
+                walk(child, f"{dst}/{child.name}", stack + (real,))
+        elif real.is_file():
+            out.append(SystemFile(rel, dst))
+        else:
+            raise ManifestError(f"{shown}: not a file or folder")
+
+    if not (root / src).is_dir():
+        raise ManifestError(f"{src}: must be a folder in {root}")
+    walk(root / src, sd.dst, ())
+    if not out:
+        raise ManifestError(f"{src}: has no files to install")
+    return out
+
+
 def parse_units(fs: list[Fields]) -> tuple[Unit, ...]:
     out = []
     for f in fs:
@@ -283,9 +318,10 @@ def parse_units(fs: list[Fields]) -> tuple[Unit, ...]:
         scope = f.str("scope", "system")
         if scope not in ("system", "user"):
             raise f.err("scope", "must be 'system' or 'user'")
-        enable = f.bool("enable", True)
-        now = f.bool("now", False)
-        out.append(Unit(name, scope, enable, now, f.when()))
+        restart = f.bool("restart", False)
+        if restart and scope != "user":
+            raise f.err("restart", "only for user units; dots never restarts system services")
+        out.append(Unit(name, scope, f.bool("now", False), restart, f.when()))
         f.done()
     return tuple(out)
 
@@ -300,28 +336,10 @@ def parse_groups(fs: list[Fields]) -> tuple[Group, ...]:
     return tuple(out)
 
 
-def parse_replaces(fs: list[Fields]) -> tuple[Replace, ...]:
+def parse_reloads(fs: list[Fields]) -> tuple[Reload, ...]:
     out = []
     for f in fs:
-        kind = f.str("kind")
-        if kind not in REPLACE_KINDS:
-            raise f.err("kind", f"unknown kind {kind!r} (one of: {', '.join(REPLACE_KINDS)})")
-        contains = None
-        if kind == "xdg_autostart":
-            name = f.str("entry", pattern=ENTRY_RE)
-        elif kind in ("user_unit", "system_unit"):
-            name = f.str("unit", pattern=UNIT_RE)
-        elif kind == "package":
-            name = f.str("package", pattern=PACKAGE_RE)
-        else:
-            name = check_abs_or_home(f, "file", f.str("file"))
-            contains = f.str("contains")
-            if not contains:
-                raise f.err("contains", "must not be empty")
-        severity = f.str("severity", "error" if kind == "config_line" else "warn")
-        if severity not in SEVERITIES:
-            raise f.err("severity", f"one of {', '.join(SEVERITIES)}")
-        out.append(Replace(kind, name, contains, severity, f.str("hint", ""), f.when()))
+        out.append(Reload(f.str("process", pattern=PROCESS_RE), parse_argv(f, "run")))
         f.done()
     return tuple(out)
 
@@ -343,37 +361,6 @@ def parse_doctor(fs: list[Fields]) -> tuple[Check, ...]:
     return tuple(out)
 
 
-def parse_probe_values(f: Fields | None) -> dict[str, bool]:
-    if f is None:
-        return {}
-    out = {}
-    for k in list(f.data):
-        if not NAME_RE.fullmatch(k):
-            raise f.err(k, "invalid probe name")
-        out[k] = f.bool(k, False)
-    return out
-
-
-def parse_override(f: Fields, repo_root: Path) -> Override:
-    unsupported = f.raw("unsupported", None)
-    if unsupported is True:
-        unsupported = "marked unsupported"
-    elif unsupported is False:
-        unsupported = None
-    elif unsupported is not None and not isinstance(unsupported, str):
-        raise f.err("unsupported", "expected true or a reason string")
-    ov = Override(
-        unsupported=unsupported,
-        packages=parse_packages(f.table("packages")),
-        links=parse_links(f.tables("link"), repo_root) if "link" in f.data else None,
-        system_files=parse_system_files(f.tables("system_file"), repo_root) if "system_file" in f.data else None,
-        units=parse_units(f.tables("unit")) if "unit" in f.data else None,
-        probe_values=parse_probe_values(f.table("probe_values")),
-    )
-    f.done()
-    return ov
-
-
 def load_pack(pack_dir: Path, repo_root: Path) -> Pack:
     f = Fields(read_toml(pack_dir / "pack.toml"), str((pack_dir / "pack.toml").relative_to(repo_root)))
     schema = f.raw("schema")
@@ -382,38 +369,29 @@ def load_pack(pack_dir: Path, repo_root: Path) -> Pack:
     name = f.str("name", pattern=NAME_RE)
     if name != pack_dir.name:
         raise f.err("name", f"must match the directory name {pack_dir.name!r}")
-    docs = check_path(f, "docs", f.str("docs", "README.md"))
     notes_raw = f.raw("notes", [])
     notes = (notes_raw,) if isinstance(notes_raw, str) else None
     if notes is None:
         notes = f.strlist("notes")
-    overrides: dict[str, Override] = {}
-    target_tbl = f.table("target")
-    if target_tbl is not None:
-        for tid in list(target_tbl.data):
-            if not NAME_RE.fullmatch(tid):
-                raise target_tbl.err(tid, "invalid target id")
-            overrides[tid] = parse_override(Fields(target_tbl.raw(tid), f"{f.where}: target.{tid}"), repo_root)
     pack = Pack(
         name=name,
         dir=pack_dir,
         description=f.str("description", ""),
-        docs=docs,
         requires=f.strlist("requires", NAME_RE),
         notes=notes,
         packages=parse_packages(f.table("packages")),
         links=parse_links(f.tables("link"), repo_root),
         system_files=parse_system_files(f.tables("system_file"), repo_root),
+        system_dirs=parse_system_dirs(f.tables("system_dir"), repo_root),
         units=parse_units(f.tables("unit")),
         groups=parse_groups(f.tables("group")),
-        replaces=parse_replaces(f.tables("replaces")),
+        reloads=parse_reloads(f.tables("reload")),
         probes=parse_probes(f.table("probes")),
         doctor=parse_doctor(f.tables("doctor")),
-        overrides=overrides,
     )
     f.done()
-    if not (pack_dir / docs).is_file():
-        raise ManifestError(f"{f.where}: docs file {docs!r} is missing")
+    if not (pack_dir / README).is_file():
+        raise ManifestError(f"{f.where}: {README} is missing")
     return pack
 
 
@@ -444,79 +422,106 @@ def load_global_probes(path: Path) -> dict[str, CheckSpec]:
     return probes
 
 
-def load_raw_target(path: Path) -> tuple[Target, set[str]]:
+def load_target(path: Path) -> Target:
     f = Fields(read_toml(path), f"targets/{path.name}")
     tid = f.str("id", pattern=NAME_RE)
     if tid != path.stem:
         raise f.err("id", f"must match the file name {path.stem!r}")
     managers = f.strlist("managers")
-    for m in managers:
-        if m not in MANAGERS:
-            raise f.err("managers", f"unknown manager {m!r}")
+    if not managers or not set(managers) <= set(MANAGERS):
+        raise f.err("managers", f"expected at least one of {', '.join(MANAGERS)}")
     expect = f.table("expect")
-    expect_os: tuple[str, ...] = ()
-    expect_probes: tuple[str, ...] = ()
-    if expect is not None:
-        expect_os = expect.strlist("os_id", NAME_RE)
-        expect_probes = expect.strlist("probes", COND_RE)
-        expect.done()
     t = Target(
         id=tid,
         description=f.str("description", ""),
-        abstract=f.bool("abstract", False),
-        inherits=f.str("inherits", None, NAME_RE),
         managers=managers,
         aur_helper=f.str("aur_helper", "yay", re.compile(r"^[A-Za-z0-9._-]+$")),
-        privileged=f.bool("privileged", True),
         default_collection=f.str("default_collection", None, NAME_RE),
-        expect_os=expect_os,
-        expect_probes=expect_probes,
-        probe_values=parse_probe_values(f.table("probe_values")),
+        style=f.str("style", BASE_STYLE, NAME_RE),
+        expect_os=expect.strlist("os_id", NAME_RE) if expect else (),
+        expect_probes=expect.strlist("probes", COND_RE) if expect else (),
     )
-    present = set(f.data)
+    if expect:
+        expect.done()
     f.done()
-    return t, present
+    return t
 
 
-def resolve_targets(raw: dict[str, tuple[Target, set[str]]]) -> dict[str, Target]:
-    """Merge each target with its parent chain; child keys win, probe_values merge."""
-    out: dict[str, Target] = {}
-
-    def resolve(tid: str, seen: tuple[str, ...]) -> Target:
-        if tid in out:
-            return out[tid]
-        if tid in seen:
-            raise ManifestError(f"targets: inheritance cycle {' -> '.join(seen + (tid,))}")
-        if tid not in raw:
-            raise ManifestError(f"targets/{seen[-1]}.toml: inherits unknown target {tid!r}")
-        t, present = raw[tid]
-        if t.inherits is None:
-            merged = t
-            lineage = (tid,)
-        else:
-            parent = resolve(t.inherits, seen + (tid,))
-            vals = {}
-            for key in ("description", "managers", "aur_helper", "privileged", "default_collection"):
-                vals[key] = getattr(t, key) if key in present else getattr(parent, key)
-            merged = Target(
-                id=tid,
-                abstract=t.abstract,
-                inherits=t.inherits,
-                expect_os=t.expect_os,
-                expect_probes=t.expect_probes,
-                probe_values={**parent.probe_values, **t.probe_values},
-                **vals,
-            )
-            lineage = (tid,) + parent.lineage
-        merged = Target(**{**merged.__dict__, "lineage": lineage})
-        if not merged.abstract and not merged.managers:
-            raise ManifestError(f"targets/{tid}.toml: a concrete target needs managers")
-        out[tid] = merged
-        return merged
-
-    for tid in raw:
-        resolve(tid, ())
+def load_styles(styles_dir: Path, repo_root: Path, packs: dict[str, Pack]) -> dict[str, Style]:
+    """A broken style is loaded with its problem, so it only blocks its own use and never the way back to base."""
+    if (styles_dir / BASE_STYLE).exists():
+        raise ManifestError(f"styles/{BASE_STYLE}: invalid style name, {BASE_STYLE!r} is what {CONFIGS} holds")
+    out: dict[str, Style] = {}
+    for d in sorted(styles_dir.iterdir()) if styles_dir.is_dir() else ():
+        if d.is_dir():
+            try:
+                out[d.name] = parse_style(d, repo_root, packs)
+            except ManifestError as exc:
+                out[d.name] = Style(d.name, problem=str(exc))
     return out
+
+
+def parse_style(style_dir: Path, repo_root: Path, packs: dict[str, Pack]) -> Style:
+    where = f"styles/{style_dir.name}"
+    if not NAME_RE.fullmatch(style_dir.name):
+        raise ManifestError(f"{where}: invalid style name")
+    if not style_dir.resolve().is_relative_to(repo_root):
+        raise ManifestError(f"{where}: leaves the repo")
+    f = Fields(read_toml(style_dir / "style.toml"), f"{where}/style.toml")
+    description = f.str("description", "")
+    packages = {}
+    table = f.table("packages")
+    for pack in list(table.data) if table else ():
+        if pack not in packs:
+            raise table.err(pack, "unknown pack")
+        packages[pack] = parse_packages(table.table(pack)) or {}
+    f.done()
+    for dirpath, dirnames, filenames in os.walk(style_dir):
+        for path in (Path(dirpath) / n for n in [*dirnames, *filenames]):
+            if not path.is_symlink():
+                continue
+            shown = path.relative_to(repo_root)
+            if not path.exists():
+                raise ManifestError(f"{shown}: dangling symlink -> {os.readlink(path)}")
+            if not path.resolve().is_relative_to(repo_root):
+                raise ManifestError(f"{shown}: leaves the repo")
+    for sd in (sd for pack in packs.values() for sd in pack.system_dirs):
+        own = expand_system_dir(sd, styled_src(sd.src, style_dir.name, repo_root), repo_root)
+        clash = file_and_folder(own, expand_system_dir(sd, sd.src, repo_root))
+        if clash:
+            raise ManifestError(f"{where}: {clash} is a file in one of this style and {BASE_STYLE!r} and a folder in the other")
+    return Style(style_dir.name, description, packages)
+
+
+def file_and_folder(a: list[SystemFile], b: list[SystemFile]) -> str | None:
+    """A path that is a file in one and a folder in the other: switching could not replace it."""
+    for files, others in ((a, b), (b, a)):
+        folders = {str(p) for f in others for p in Path(f.dst).parents}
+        for f in files:
+            if f.dst in folders:
+                return f.dst
+    return None
+
+
+def styled_src(src: str, style: str, root: Path) -> str:
+    """The style's own version of a config, or src itself if the style has none."""
+    if style != BASE_STYLE and src.startswith(CONFIGS):
+        own = f"styles/{style}/{src[len(CONFIGS):]}"
+        if os.path.lexists(root / own):
+            return own
+    return src
+
+
+def unused_in_style(repo: Repo, style: str) -> list[str]:
+    """Folders of a style that replace nothing: most likely a typo."""
+    base = repo.root / "styles" / style
+    used = set()
+    for pack in repo.packs.values():
+        for item in (*pack.links, *pack.system_files, *pack.system_dirs):
+            own = styled_src(item.src, style, repo.root)
+            if own != item.src:
+                used.add(own.split("/")[2])
+    return [f"styles/{style}/{d.name} replaces no pack's config" for d in sorted(base.iterdir()) if d.is_dir() and d.name not in used]
 
 
 def load_repo(root: Path) -> Repo:
@@ -528,12 +533,12 @@ def load_repo(root: Path) -> Repo:
             if d.is_dir() and (d / "pack.toml").exists():
                 packs[d.name] = load_pack(d, root)
     targets_dir = root / "targets"
-    raw = {p.stem: load_raw_target(p) for p in sorted(targets_dir.glob("*.toml"))} if targets_dir.is_dir() else {}
     repo = Repo(
         root=root,
         packs=packs,
         collections=load_collections(root / "collections.toml"),
-        targets=resolve_targets(raw),
+        targets={p.stem: load_target(p) for p in sorted(targets_dir.glob("*.toml"))},
+        styles=load_styles(root / "styles", root, packs),
         probes=load_global_probes(root / "probes.toml"),
     )
     check_references(repo)
@@ -542,12 +547,10 @@ def load_repo(root: Path) -> Repo:
 
 def check_references(repo: Repo) -> None:
     errors: list[str] = []
-    all_probe_names = set(repo.probes)
     for pack in repo.packs.values():
         for name in pack.probes:
             if name in repo.probes:
                 errors.append(f"packs/{pack.name}: probe {name!r} shadows a global probe")
-        all_probe_names |= set(pack.probes)
     for pack in repo.packs.values():
         known = set(repo.probes) | set(pack.probes)
         where = f"packs/{pack.name}/pack.toml"
@@ -555,14 +558,7 @@ def check_references(repo: Repo) -> None:
             if req not in repo.packs:
                 errors.append(f"{where}: requires unknown pack {req!r}")
         conds: list[str] = []
-        items: list[Any] = [*pack.links, *pack.system_files, *pack.units, *pack.groups, *pack.replaces, *pack.doctor]
-        for ov_id, ov in pack.overrides.items():
-            if ov_id not in repo.targets:
-                errors.append(f"{where}: target.{ov_id}: unknown target")
-            items += [*(ov.links or ()), *(ov.system_files or ()), *(ov.units or ())]
-            for k in ov.probe_values:
-                if k not in known:
-                    errors.append(f"{where}: target.{ov_id}.probe_values: unknown probe {k!r}")
+        items: list[Any] = [*pack.links, *pack.system_files, *pack.system_dirs, *pack.units, *pack.groups, *pack.doctor]
         for it in items:
             conds += it.when
         for c in conds:
@@ -570,20 +566,20 @@ def check_references(repo: Repo) -> None:
                 errors.append(f"{where}: when: unknown probe {c.lstrip('!')!r}")
         for label, dsts in (
             ("link dst", [ln.dst for ln in pack.links]),
-            ("system_file dst", [s.dst for s in pack.system_files]),
+            ("system dst", [s.dst for s in (*pack.system_files, *pack.system_dirs)]),
         ):
             dup = {d for d in dsts if dsts.count(d) > 1}
             if dup:
                 errors.append(f"{where}: duplicate {label}: {', '.join(sorted(dup))}")
     owners: dict[str, str] = {}
     for pack in repo.packs.values():
-        dsts = {ln.dst for ln in pack.links} | {s.dst for s in pack.system_files}
-        for ov in pack.overrides.values():
-            dsts |= {ln.dst for ln in ov.links or ()} | {s.dst for s in ov.system_files or ()}
+        dsts = {i.dst for i in (*pack.links, *pack.system_files, *pack.system_dirs)}
         for d in sorted(dsts):
             if d in owners:
                 errors.append(f"dst {d} is declared by both {owners[d]!r} and {pack.name!r}")
             owners.setdefault(d, pack.name)
+    for sd in (sd for pack in repo.packs.values() for sd in pack.system_dirs):
+        errors += [f"dst {d} is inside the system_dir {sd.dst}" for d in sorted(owners) if d.startswith(sd.dst + "/")]
     for c in repo.collections.values():
         for p in c.packs:
             if p not in repo.packs:
@@ -597,9 +593,6 @@ def check_references(repo: Repo) -> None:
         for p in t.expect_probes:
             if p.lstrip("!") not in repo.probes:
                 errors.append(f"targets/{t.id}.toml: expect.probes: unknown global probe {p.lstrip('!')!r}")
-        for k in t.probe_values:
-            if k not in all_probe_names:
-                errors.append(f"targets/{t.id}.toml: probe_values: unknown probe {k!r}")
     if errors:
         raise ManifestError("\n".join(errors))
     for c in repo.collections:

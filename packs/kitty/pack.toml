@@ -8,3 +8,7 @@ pacman = ["kitty", "ttf-hack"]
 [[link]]
 src = "configs/kitty"
 dst = "~/.config/kitty"
+
+[[reload]]
+process = "kitty"
+run = ["pkill", "-USR1", "-x", "kitty"]

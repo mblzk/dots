@@ -29,7 +29,6 @@ when = ["battery-thresholds"]
 [[unit]]
 name = "qs-charge-limit.service"
 scope = "system"
-enable = true
 now = true
 when = ["battery-thresholds"]
 
@@ -39,16 +38,6 @@ name = "systemd-journal"
 [probes.battery-thresholds]
 check = "glob_exists"
 path = "/sys/class/power_supply/*/charge_control_end_threshold"
-
-[[replaces]]
-kind = "xdg_autostart"
-entry = "polkit-kde-authentication-agent-1.desktop"
-
-[[replaces]]
-kind = "config_line"
-file = "~/.config/hypr/hyprland.lua"
-contains = "polkit-kde-authentication-agent-1"
-hint = "remove the polkit-kde exec line; the bar provides the agent"
 
 [[doctor]]
 name = "policy-points-at-helper"
@@ -64,10 +53,11 @@ argv = ["pkaction", "--action-id", "org.dots.qs.manage"]
 hint = "polkit did not pick up the policy"
 
 [[doctor]]
-name = "kde-agent-gone"
-check = "process_absent"
-process = "polkit-kde-authentication-agent-1"
-severity = "warn"
+name = "no-kde-agent"
+check = "file_not_contains"
+path = "~/.config/hypr/hyprland.lua"
+contains = "polkit-kde-authentication-agent-1"
+hint = "remove the polkit-kde exec line; the bar provides the agent"
 
 [[doctor]]
 name = "bar-running"
@@ -75,6 +65,3 @@ check = "process_running"
 process = "qs"
 severity = "warn"
 hint = "start it with: qs"
-
-[target.other-server]
-unsupported = "no Wayland session on servers"

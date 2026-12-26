@@ -1,6 +1,8 @@
 id = "arch-laptop"
 description = "Arch Linux laptop running the Hyprland desktop"
-inherits = "arch"
+managers = ["pacman", "aur"]
+aur_helper = "yay"
+default_collection = "desktop"
 
 [expect]
 os_id = ["arch"]

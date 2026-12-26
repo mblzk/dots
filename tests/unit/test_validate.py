@@ -42,8 +42,6 @@ class TestLoad(ManifestCase):
         laptop = repo.targets["arch-laptop"]
         self.assertEqual(laptop.managers, ("pacman", "aur"))
         self.assertEqual(laptop.default_collection, "all")
-        self.assertEqual(laptop.lineage, ("arch-laptop", "arch"))
-        self.assertEqual(repo.targets["other-server"].probe_values, {"has-battery": False})
 
     def test_full_schema_pack_parses_every_section(self) -> None:
         qs = load_repo(self.repo).packs["qsfull"]
@@ -51,12 +49,9 @@ class TestLoad(ManifestCase):
         self.assertEqual(qs.system_files[2].when, ("battery-thresholds",))
         self.assertEqual(qs.units[0].name, "qs-charge-limit.service")
         self.assertTrue(qs.units[0].now)
-        self.assertEqual({r.kind for r in qs.replaces}, {"xdg_autostart", "config_line"})
-        self.assertEqual(next(r for r in qs.replaces if r.kind == "config_line").severity, "error")
         self.assertEqual(qs.probes["battery-thresholds"].check, "glob_exists")
-        self.assertEqual({c.spec.check for c in qs.doctor}, {"file_contains", "command", "process_absent", "process_running"})
+        self.assertEqual({c.spec.check for c in qs.doctor}, {"file_contains", "command", "file_not_contains", "process_running"})
         self.assertEqual([g.name for g in qs.groups], ["systemd-journal"])
-        self.assertEqual(qs.overrides["other-server"].unsupported, "no Wayland session on servers")
 
     def test_unknown_key_is_an_error(self) -> None:
         self.append("alpha", "colour = 'red'")
@@ -141,19 +136,10 @@ class TestReferences(ManifestCase):
         self.replace("beta", 'requires = ["alpha"]', 'requires = ["ghost"]')
         self.assertRejected("requires unknown pack 'ghost'")
 
-    def test_unknown_override_target(self) -> None:
-        self.append("alpha", "[target.windows]\nunsupported = true")
-        self.assertRejected("target.windows: unknown target")
-
     def test_collection_cycle(self) -> None:
         p = self.repo / "collections.toml"
         p.write_text(p.read_text().replace('[collections.base]\n', '[collections.base]\ninclude = ["all"]\n'))
         self.assertRejected("include cycle")
-
-    def test_inheritance_cycle(self) -> None:
-        p = self.repo / "targets/arch.toml"
-        p.write_text(p.read_text() + 'inherits = "arch-laptop"\n')
-        self.assertRejected("inheritance cycle")
 
     def test_group_name_is_validated(self) -> None:
         self.replace("qsfull", 'name = "systemd-journal"', 'name = "Bad Group"')

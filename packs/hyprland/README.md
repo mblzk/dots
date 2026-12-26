@@ -35,6 +35,9 @@ change the set. They are original renders at 3840x2160, kept as JPEG XL because 
 visible bands in the dark gradients (`cjxl -d 0.3 in.png out.jxl`). swaylock always shows
 `before-sunrise.jxl`.
 
+A style with its own `wallpapers` folder needs real image files in it: hyprpaper skips symlinks
+to images. A symlink to a whole folder works.
+
 ## Troubleshooting
 - `hyprctl configerrors` lists config errors after a reload.
 - Brightness keys do nothing: run `brightnessctl -c backlight` from a terminal in the

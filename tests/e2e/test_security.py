@@ -16,7 +16,7 @@ from dots.pkgmgr import PackageDb
 from dots.plan import Action, Plan, build_plan
 from dots.probes import Prober
 from dots.state import State
-from dots.target import get_target, resolve_selection, select
+from dots.target import get_style, get_target, resolve_selection, select
 from dots.validate import load_repo
 from tests.helpers import BIN, Sandbox
 
@@ -27,7 +27,7 @@ def api_plan(sb: Sandbox, *packs: str) -> tuple[Plan, Ctx]:
     repo = load_repo(sb.repo)
     ctx = Ctx(sb.repo, sb.repo, sb.home, sb.root, sb.state, BIN)
     target = get_target(repo, "arch-laptop")
-    resolved, _ = resolve_selection(repo, select(repo, list(packs), []), target, Prober(repo, ctx))
+    resolved, _ = resolve_selection(repo, select(repo, list(packs), []), target, get_style(repo, "base"), Prober(repo, ctx))
     return build_plan(ctx, target, resolved, State.load(sb.state), PackageDb(ctx)), ctx
 
 

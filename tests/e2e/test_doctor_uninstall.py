@@ -5,7 +5,6 @@ import unittest
 from tests.helpers import Sandbox
 
 POLICY = "usr/share/polkit-1/actions/org.dots.qs.policy"
-AUTOSTART = ".config/autostart/polkit-kde-authentication-agent-1.desktop"
 
 
 class Case(unittest.TestCase):
@@ -33,30 +32,26 @@ class TestDoctor(Case):
         self.process(100, "/usr/bin/qs")
         res = self.sb.run("doctor", "-v")
         self.assertEqual(res.code, 0, res.out)
-        for name in ("policy-points-at-helper", "action-registered", "kde-agent-gone", "bar-running", "path_secure /usr/local/bin/qs-helper"):
+        for name in ("policy-points-at-helper", "action-registered", "no-kde-agent", "bar-running", "path_secure /usr/local/bin/qs-helper"):
             self.assertIn(f"ok    {name}", res.out)
         self.assertIn(["pkaction", "--action-id", "org.dots.qs.manage"], self.sb.calls())
-        self.assertEqual((self.sb.home / AUTOSTART).read_text(), "[Desktop Entry]\nHidden=true\n")
 
-    def test_config_line_is_an_error_until_removed(self) -> None:
+    def test_file_check_fails_until_fixed(self) -> None:
         self.apply("qsfull")
         lua = self.sb.home / ".config/hypr/hyprland.lua"
         lua.parent.mkdir(parents=True)
         lua.write_text('hl.exec_cmd("/usr/lib/polkit-kde-authentication-agent-1")\n')
-        self.assertIn("still contains 'polkit-kde-authentication-agent-1'", self.sb.run("plan").out)
         res = self.sb.run("doctor")
         self.assertEqual(res.code, 1)
-        self.assertIn("FAIL  no 'polkit-kde-authentication-agent-1' in ~/.config/hypr/hyprland.lua", res.out)
+        self.assertIn("FAIL  no-kde-agent: contains 'polkit-kde-authentication-agent-1'", res.out)
         self.assertIn("hint: remove the polkit-kde exec line", res.out)
         lua.write_text("-- agent comes from the bar\n")
         self.assertEqual(self.sb.run("doctor").code, 0)
 
     def test_process_checks_and_doc_link(self) -> None:
         self.apply("qsfull")
-        self.process(200, "/usr/lib/polkit-kde-authentication-agent-1")
         res = self.sb.run("doctor")
         self.assertEqual(res.code, 0, "warn severity does not fail")
-        self.assertIn("warn  kde-agent-gone: running", res.out)
         self.assertIn("warn  bar-running: not running", res.out)
         (self.sb.root / POLICY).write_text("<policyconfig/>\n")
         res = self.sb.run("doctor")
@@ -118,7 +113,6 @@ class TestUninstall(Case):
         self.assertEqual(policy.read_text(), "vendor policy\n")
         self.assertFalse((self.sb.root / "usr/local/bin/qs-helper").exists())
         self.assertFalse(os.path.lexists(self.sb.home / ".config/qsfull"))
-        self.assertFalse(os.path.lexists(self.sb.home / AUTOSTART))
         self.assertTrue((self.sb.root / "var/lib/pacman/local/quickshell-1-1").exists(), "packages are kept")
         self.assertEqual(self.state()["packs"], {})
         self.assertEqual(self.state()["selection"], [])

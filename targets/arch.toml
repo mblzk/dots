@@ -1,6 +1,0 @@
-id = "arch"
-description = "Arch Linux (abstract base: pacman + AUR via yay)"
-abstract = true
-managers = ["pacman", "aur"]
-aur_helper = "yay"
-default_collection = "desktop"

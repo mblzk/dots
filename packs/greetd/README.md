@@ -23,8 +23,9 @@ checks in `system-login`, such as the lock after repeated failures.
   `/etc/systemd/system/greetd.service.d/dotfiles.conf` points the service at ours.
 - `/etc/pam.d/greeter-login`: the login rules described above.
 - `/usr/local/libexec/greeter`: the launcher.
-- `/usr/local/share/greeter/`: the greeter. Its theme, power button shapes and wallpaper are
-  copies of the bar's and Hyprland's files, so run `./dots apply` after changing those.
+- `/usr/local/share/greeter/`: a copy of `configs/greeter`, or of the style's `greeter` folder. Its
+  theme, power button shapes and wallpaper are symlinks to the bar's and Hyprland's files, so run
+  `./dots apply` after changing those.
 - Enables `greetd.service`.
 
 ## Manual steps

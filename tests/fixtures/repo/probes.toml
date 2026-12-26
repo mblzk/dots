@@ -1,6 +1,3 @@
 [probes.has-battery]
 check = "glob_exists"
 path = "/sys/class/power_supply/BAT*"
-
-[probes.systemd]
-check = "systemd_running"

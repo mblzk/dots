@@ -1,10 +1,12 @@
 import unittest
 
-from dots.model import Ctx, DotsError
+from dots.model import Ctx, DotsError, Style
 from dots.probes import Prober, os_ids
 from dots.target import detect, get_target, resolve_pack, resolve_selection, select
 from dots.validate import load_repo
 from tests.helpers import BIN, Sandbox
+
+BASE = Style("base")
 
 
 def make(sb: Sandbox) -> tuple:
@@ -32,11 +34,10 @@ class TestOsRelease(unittest.TestCase):
         self.assertEqual(os_ids(ctx), ["derived", "other"])
         self.assertEqual(detect(repo, prober).id, "other-server")
 
-    def test_pinned_probe_values_do_not_affect_detection(self) -> None:
+    def test_negated_probe_tells_two_targets_apart(self) -> None:
         sb = Sandbox(self)
         (sb.repo / "targets/arch-desktop.toml").write_text(
-            'id = "arch-desktop"\ninherits = "arch"\n\n[expect]\nos_id = ["arch"]\nprobes = ["!has-battery"]\n\n'
-            "[probe_values]\nhas-battery = false\n"
+            'id = "arch-desktop"\nmanagers = ["pacman"]\n\n[expect]\nos_id = ["arch"]\nprobes = ["!has-battery"]\n'
         )
         repo, ctx, prober = make(sb)
         self.assertEqual(detect(repo, prober).id, "arch-laptop")
@@ -56,52 +57,43 @@ class TestResolution(unittest.TestCase):
         self.sb = Sandbox(self)
         self.repo, self.ctx, self.prober = make(self.sb)
 
-    def test_abstract_target_cannot_be_used(self) -> None:
-        with self.assertRaisesRegex(DotsError, "abstract"):
-            get_target(self.repo, "arch")
-
     def test_packages_concatenate_over_managers(self) -> None:
-        res = resolve_pack(self.repo.packs["beta"], get_target(self.repo, "arch-laptop"), self.prober)
+        res = resolve_pack(self.repo.packs["beta"], get_target(self.repo, "arch-laptop"), BASE, self.prober)
         self.assertEqual(res.packages, [("pacman", "beta-pkg"), ("aur", "beta-aur")])
 
     def test_missing_manager_key_means_unsupported(self) -> None:
-        res = resolve_pack(self.repo.packs["gamma"], get_target(self.repo, "other-server"), self.prober)
+        res = resolve_pack(self.repo.packs["gamma"], get_target(self.repo, "other-server"), BASE, self.prober)
         self.assertFalse(res.supported)
         self.assertIn("not packaged for other-server", res.reason)
 
     def test_empty_list_means_nothing_to_install(self) -> None:
-        res = resolve_pack(self.repo.packs["alpha"], get_target(self.repo, "other-server"), self.prober)
+        res = resolve_pack(self.repo.packs["alpha"], get_target(self.repo, "other-server"), BASE, self.prober)
         self.assertTrue(res.supported)
         self.assertEqual(res.packages, [])
 
-    def test_override_marks_unsupported(self) -> None:
-        res = resolve_pack(self.repo.packs["qsfull"], get_target(self.repo, "other-server"), self.prober)
-        self.assertFalse(res.supported)
-        self.assertIn("no Wayland session", res.reason)
-
     def test_when_gates_items_by_probe(self) -> None:
         target = get_target(self.repo, "arch-laptop")
-        res = resolve_pack(self.repo.packs["qsfull"], target, self.prober)
+        res = resolve_pack(self.repo.packs["qsfull"], target, BASE, self.prober)
         self.assertEqual(len(res.system_files), 2)
         self.assertEqual(res.units, [])
         self.assertEqual(len(res.gated), 2)
         (self.sb.root / "sys/class/power_supply/BAT0/charge_control_end_threshold").write_text("80\n")
-        res = resolve_pack(self.repo.packs["qsfull"], target, Prober(self.repo, self.ctx))
+        res = resolve_pack(self.repo.packs["qsfull"], target, BASE, Prober(self.repo, self.ctx))
         self.assertEqual(len(res.system_files), 3)
         self.assertEqual(len(res.units), 1)
 
     def test_explicit_unsupported_is_error_collection_is_warning(self) -> None:
         target = get_target(self.repo, "other-server")
         with self.assertRaisesRegex(DotsError, "pack 'gamma'"):
-            resolve_selection(self.repo, select(self.repo, ["gamma"], []), target, self.prober)
-        packs, warnings = resolve_selection(self.repo, select(self.repo, [], ["all"]), target, self.prober)
+            resolve_selection(self.repo, select(self.repo, ["gamma"], []), target, BASE, self.prober)
+        packs, warnings = resolve_selection(self.repo, select(self.repo, [], ["all"]), target, BASE, self.prober)
         self.assertEqual([p.name for p in packs], ["alpha", "beta", "zonly"])
         self.assertEqual(len(warnings), 2)
         self.assertTrue(any("skip gamma" in w for w in warnings))
         self.assertTrue(any("skip qsfull" in w for w in warnings))
 
     def test_requires_are_pulled_in_first(self) -> None:
-        packs, _ = resolve_selection(self.repo, select(self.repo, ["beta"], []), get_target(self.repo, "arch-laptop"), self.prober)
+        packs, _ = resolve_selection(self.repo, select(self.repo, ["beta"], []), get_target(self.repo, "arch-laptop"), BASE, self.prober)
         self.assertEqual([p.name for p in packs], ["alpha", "beta"])
 
 

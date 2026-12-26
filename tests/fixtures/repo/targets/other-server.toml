@@ -1,9 +1,7 @@
 id = "other-server"
 description = "A server"
-inherits = "other"
+managers = ["aur"]
+default_collection = "base"
 
 [expect]
 os_id = ["other"]
-
-[probe_values]
-has-battery = false

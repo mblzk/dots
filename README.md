@@ -3,7 +3,8 @@
 Personal configs plus `dots`, the tool that installs them. A machine is a
 **target** (for example `arch-laptop`). What gets installed is a set of
 **packs** (one program each: its packages, config links, system files, units),
-usually picked through a **collection**.
+usually picked through a **collection**. How it all looks and behaves is a **style**:
+a set of alternative configs that can be switched on any machine.
 
 `dots` shows a plan first, changes only what differs, backs up anything it
 replaces, and records what it did, so `dots uninstall` can undo it.
@@ -22,6 +23,7 @@ cd ~/repos/dotfiles
 ./dots doctor          # check the result
 ```
 
+- Add `--style NAME` to start in a style other than the target's default.
 - The target is auto-detected from `/etc/os-release` plus probes (`arch-laptop` =
   Arch with a battery). If detection fails, pass `--target arch-laptop` once; it
   is remembered.
@@ -39,11 +41,12 @@ cd ~/repos/dotfiles
 | `./dots plan --full-diff` | Include full diffs of files that would change |
 | `./dots plan --show-root-script` | Print the exact script that would run as root |
 | `./dots apply [PACK…] [-c COLL] [--yes]` | Apply the plan |
+| `./dots apply --style NAME` | Switch this machine to another style; `--style base` goes back to plain `configs/` |
 | `./dots apply --user-only` | Only links and files in your home; nothing that needs root |
 | `./dots apply --sysupgrade` | Use `pacman -Syu` instead of `-S` |
 | `./dots doctor [PACK…] [-v]` | Check links, files, units, packages and the packs' own checks. Exit 1 on errors |
 | `./dots uninstall PACK… [--dry-run]` | Undo a pack and restore what it replaced |
-| `./dots list packs\|collections\|targets\|installed\|backups` | Inspect |
+| `./dots list packs\|collections\|targets\|styles\|installed\|backups` | Inspect |
 | `./dots docs [--check]` | Regenerate `docs/PACKS.md` (the per-pack reference) |
 
 Plan symbols: `=` already right (`adopt` = already right but not yet in state; it is
@@ -69,10 +72,48 @@ main checkout.
 | `packs/<name>/system/` | Files a pack installs outside your home |
 | `collections.toml` | Named sets of packs |
 | `targets/<id>.toml` | Machines: package managers, detection, defaults |
+| `styles/<name>/` | Alternatives to `configs/`, one folder per style |
 | `probes.toml` | Read-only facts about a machine, used for detection and `when` |
-| `configs/<name>/` | The actual configs, symlinked into `~/.config` |
+| `configs/<name>/` | The base configs, symlinked into place |
 | `docs/PACKS.md` | Generated reference of all packs, collections and targets |
 | `tests/` | `unit/`, `e2e/` (fake machines), `bin/` (stub tools), `fixtures/` |
+
+## Styles
+
+A style is a different desktop, not only different colours: it can change layout, key
+bindings and behaviour. `configs/` is the **base** and always complete. A style mirrors it
+with the parts it does differently:
+
+```
+configs/quickshell/                  base
+styles/plains/style.toml
+styles/plains/quickshell/            used instead of configs/quickshell in this style
+```
+
+- Wherever a pack says `configs/X`, dots uses `styles/<style>/X` if it exists and
+  `configs/X` if not. Packs need nothing extra, and the installed path stays the same.
+- A folder is replaced as a whole. To share parts with the base, put relative symlinks in the
+  style: `ln -s ../../../configs/quickshell/services styles/plains/quickshell/services`.
+- The style belongs to the machine and is remembered. Switching covers every installed pack,
+  then restarts or reloads the running programs whose config changed (the `then:` lines in the plan).
+- The login screen (`configs/greeter`) is copied as root, so switching it asks for sudo.
+  `--user-only` leaves it in the old style until the next full apply.
+- Packages of a style you leave stay installed.
+
+To add one, create `styles/<name>/style.toml` and the folders that differ:
+
+```toml
+description = "Wide open and calm"
+
+[packages.kitty]                  # optional: installed along with that pack
+pacman = ["ttf-jetbrains-mono"]
+```
+
+Then run `./dots docs` and `./dots plan --style <name>`. A style that needs other *programs*
+gets its own packs and a collection that lists them.
+
+If a style leaves you without a usable desktop, run `./dots apply --style base` from any
+terminal, or from a console (Ctrl+Alt+F3).
 
 ## Adding a pack
 
@@ -103,68 +144,82 @@ main checkout.
    mode = "0644"                     # owner/group default to root
    when = ["has-battery"]            # all must hold; "!name" negates
 
-   [[unit]]
+   [[system_dir]]                    # every file in a folder, copied the same way with mode 0644;
+                                     # hidden files are refused, since the copies are world-readable
+   src = "configs/foo-greeter"
+   dst = "/usr/local/share/foo"
+
+   [[unit]]                          # enabled on apply
    name = "foo.service"
-   scope = "system"                  # or "user"
-   enable = true
-   now = true
+   scope = "user"                    # or "system"
+   now = true                        # also start it
+   restart = true                    # restart it when a link of this pack changes (user units only)
+
+   [[reload]]                        # the same for a program that is not a service
+   process = "foo"                   # only if this is running
+   run = ["pkill", "-USR1", "-x", "foo"]
 
    [[group]]                         # add the invoking user to an existing group
    name = "video"
 
    [probes.has-foo]                  # pack-local probe
-   check = "path_exists"             # glob_exists, path_exists, file_contains, command_exists, os_id, systemd_running
-   path = "/dev/foo"
-
-   [[replaces]]                      # what this pack supersedes
-   kind = "xdg_autostart"            # xdg_autostart, user_unit, system_unit, package, config_line
-   entry = "other-agent.desktop"     # writes ~/.config/autostart/<entry> with Hidden=true
+   check = "glob_exists"             # or file_contains
+   path = "/dev/foo*"
 
    [[doctor]]
    name = "foo-running"
-   check = "process_running"         # plus file_mode, path_secure, file_absent, file_not_contains,
-   process = "foo"                   # unit_enabled, unit_active, process_absent, command (argv list)
+   check = "process_running"         # or glob_exists, file_contains, file_not_contains, command (argv list)
+   process = "foo"
    severity = "warn"                 # error (default), warn, info
    hint = "start it with: foo"
    doc = "README.md#troubleshooting"
-
-   [target.arch-server]              # per-target override
-   unsupported = "no display on servers"
    ```
 
 2. Write `packs/<name>/README.md` with exactly these headings:
    `## What & why`, `## System changes`, `## Manual steps`, `## Troubleshooting`.
 3. Add it to a collection in `collections.toml` if it should be installed by default.
-4. Run `./dots docs`, then `./dots plan <name>`.
+4. Run `./dots docs`, then `./dots apply <name>`. A machine that is already set up keeps its own
+   list of packs, so adding to a collection alone installs nothing there; `./dots plan` says what
+   is missing.
+
+To remove a pack, run `./dots uninstall <name>` before deleting it from the repo.
 
 `dots` refuses system files that another package owns, dsts whose parent resolves
 into this repo, and the same dst declared by two packs.
 
-## Adding a target
+## Adding a machine
+
+A machine is a target. If it needs another set of packs, add a collection for it:
+
+```toml
+# collections.toml
+[collections.terminal]
+description = "Shell and terminal only"
+packs = ["zsh", "kitty", "nvim", "git"]
+```
 
 ```toml
 # targets/arch-desktop.toml
 id = "arch-desktop"
 description = "Arch desktop PC"
-inherits = "arch"                 # managers, aur_helper, default_collection come from the parent
-privileged = true                 # false = never ask for root (like --user-only)
+managers = ["pacman", "aur"]
+aur_helper = "yay"
+default_collection = "terminal"
+style = "plains"                  # optional: the style it starts with
 
 [expect]                          # auto-detection; must match exactly one target
 os_id = ["arch"]
 probes = ["!has-battery"]
-
-[probe_values]                    # pin probes instead of running them
-has-battery = false
 ```
 
-Abstract targets (`abstract = true`) are only parents and are never selected.
+For hardware differences inside a pack, gate the item with `when` and a probe.
 A pack whose `[packages]` has no key for any of the target's managers is
 unsupported there: naming it explicitly is an error, and via a collection it is skipped with a warning.
 
 ## State, backups, undo
 
 - State: `~/.local/state/dotfiles/state.json` (or `$XDG_STATE_HOME/dotfiles`). It holds
-  the checkout path, the target, the selection, and for every item whether dots
+  the checkout path, the target, the style, the selection, and for every item whether dots
   created it, replaced it (with the backup path), or adopted it.
 - Backups of things in your home: `~/.local/state/dotfiles/backups/<time>_<id>/`,
   with an `index.json`. Backups of system files: `/var/backups/dotfiles/<time>_<id>/`.

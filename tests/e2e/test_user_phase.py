@@ -243,7 +243,7 @@ class TestUserUnitFromLink(UserPhaseCase):
         (pack / "README.md").write_text("# svc\n\n## What & why\nx\n\n## System changes\nx\n\n## Manual steps\nx\n\n## Troubleshooting\nx\n")
         (pack / "pack.toml").write_text(
             'schema = 1\nname = "svc"\ndescription = "user service from a linked unit file"\n\n'
-            '[[unit]]\nname = "svc.service"\nscope = "user"\nenable = true\n\n'
+            '[[unit]]\nname = "svc.service"\nscope = "user"\n\n'
             '[[link]]\nsrc = "configs/svc/svc.service"\ndst = "~/.config/systemd/user/svc.service"\n'
         )
         (self.sb.repo / "configs/svc").mkdir(parents=True)

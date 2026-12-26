@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import glob
-import os
 from pathlib import Path
 
-from .model import CheckSpec, Ctx, DotsError, Pack, Repo, Target
+from .model import CheckSpec, Ctx, DotsError, Pack, Repo
 
 
 def os_release(ctx: Ctx) -> dict[str, str]:
@@ -47,36 +46,22 @@ def run_probe(spec: CheckSpec, ctx: Ctx) -> bool:
     if k == "glob_exists":
         assert spec.path
         return bool(glob.glob(str(ctx.expand(spec.path))))
-    if k == "path_exists":
-        assert spec.path
-        return os.path.lexists(ctx.expand(spec.path))
     if k == "file_contains":
         assert spec.path and spec.contains is not None
         text = read_text(ctx.expand(spec.path))
         return text is not None and spec.contains in text
-    if k == "command_exists":
-        assert spec.command
-        return ctx.tool(spec.command) is not None
-    if k == "os_id":
-        return bool(set(spec.ids) & set(os_ids(ctx)))
-    if k == "systemd_running":
-        return (ctx.root / "run/systemd/system").is_dir()
     raise DotsError(f"{k} is not a probe")
 
 
 class Prober:
-    """Evaluates named probes with precedence: target pin, override value, real probe."""
+    """Evaluates named probes, each at most once."""
 
     def __init__(self, repo: Repo, ctx: Ctx):
         self.repo = repo
         self.ctx = ctx
         self.cache: dict[tuple[str, str], bool] = {}
 
-    def value(self, name: str, target: Target | None, pack: Pack | None = None, override: dict[str, bool] | None = None) -> bool:
-        if target is not None and name in target.probe_values:
-            return target.probe_values[name]
-        if override and name in override:
-            return override[name]
+    def value(self, name: str, pack: Pack | None = None) -> bool:
         spec = self.repo.probes.get(name)
         owner = ""
         if spec is None and pack is not None:
@@ -89,9 +74,5 @@ class Prober:
             self.cache[key] = run_probe(spec, self.ctx)
         return self.cache[key]
 
-    def holds(self, conds: tuple[str, ...], target: Target | None, pack: Pack | None = None, override: dict[str, bool] | None = None) -> bool:
-        for c in conds:
-            want = not c.startswith("!")
-            if self.value(c.lstrip("!"), target, pack, override) != want:
-                return False
-        return True
+    def holds(self, conds: tuple[str, ...], pack: Pack | None = None) -> bool:
+        return all(self.value(c.lstrip("!"), pack) != c.startswith("!") for c in conds)

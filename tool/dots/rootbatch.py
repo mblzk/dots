@@ -128,21 +128,21 @@ def build_script(actions: list[Action], ctx: Ctx, target: Target, *, sysupgrade:
                 lines += [q([gpasswd, "-a", a.data["user"], a.data["name"]]), ok(a.id)]
 
     systemctl = None
-    units = [a for a in acts if a.kind in ("unit", "unit-off")]
+    units = [a for a in acts if a.kind == "unit"]
     if units or any(a.kind == "file" and a.data["dst_rel"].startswith(UNIT_DIRS) for a in acts):
         systemctl = need_tool(ctx, "systemctl")
 
     for a in acts:
-        if a.kind in ("unit", "unit-off") and a.op == "-":
-            ledger = a.data.get("ledger") if a.kind == "unit" else None
-            if ledger:
-                lines.append(q(["dots_require", a.id, ledger]))
-            lines.append(q([systemctl, "disable", "--now", "--", a.data["name"]]))  # type: ignore[list-item]
-            if ledger:
-                lines.append(q(["rm", "-f", "--", ledger]))
-            lines.append(ok(a.id))
+        if a.kind == "unit" and a.op == "-":
+            lines += [
+                q(["dots_require", a.id, a.data["ledger"]]),
+                q([systemctl, "disable", "--now", "--", a.data["name"]]),  # type: ignore[list-item]
+                q(["rm", "-f", "--", a.data["ledger"]]),
+                ok(a.id),
+            ]
 
-    for a in acts:
+    # Removals first: a file that goes may be in the way of a folder that comes.
+    for a in sorted(acts, key=lambda a: a.op != "-"):
         d = a.data
         if a.kind == "file" and a.op in "+~!":
             lines.append(

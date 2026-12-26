@@ -1,4 +1,4 @@
-"""User phase: backups, symlinks, generated files and user units. State is saved after every item."""
+"""User phase: backups, symlinks, user units and reloads. State is saved after every item."""
 
 from __future__ import annotations
 
@@ -11,12 +11,12 @@ from pathlib import Path
 from typing import Callable
 
 from .model import Ctx, DotsError
-from .observe import sha256_file
 from .pkgmgr import PackageDb, install_argv
-from .plan import Action, Plan, origin_for, record_of
+from .plan import Action, Plan, origin_for, record_of, reload_commands
 from .state import State, now_iso, write_json_atomic
 
 Say = Callable[[str], None]
+RELOAD_TIMEOUT = 30
 
 
 class Backups:
@@ -99,12 +99,6 @@ def symlink_atomic(src: str, dst: Path) -> None:
     os.replace(tmp, dst)
 
 
-def write_atomic(dst: Path, content: str) -> None:
-    tmp = dst.with_name(f".{dst.name}.dots-new")
-    tmp.write_text(content, encoding="utf-8")
-    os.replace(tmp, dst)
-
-
 def run_tool(ctx: Ctx, argv: list[str]) -> None:
     tool = ctx.tool(argv[0])
     if tool is None:
@@ -123,8 +117,8 @@ def record_adoptions(plan: Plan, state: State) -> None:
 
 
 def user_order(actions: list[Action]) -> list[Action]:
-    """Removals first, disabling units before their files go; then additions, creating links and
-    files before enabling units, since a pack may link the unit file it enables."""
+    """Removals first, disabling units before their files go; then additions, creating links
+    before enabling units, since a pack may link the unit file it enables."""
     removals = [a for a in actions if a.op == "-"]
     additions = [a for a in actions if a.op != "-"]
     return ([a for a in removals if a.kind == "unit"] + [a for a in removals if a.kind != "unit"]
@@ -155,8 +149,32 @@ def run_user_phase(plan: Plan, state: State, say: Say) -> list[str]:
         else:
             state.record(a.pack, a.id, record_of(a, origin_for(a, state), backup))
         state.save()
+        a.done = True
         say(f"  {a.op} {a.label}")
     return errors
+
+
+def try_command(ctx: Ctx, argv: tuple[str, ...], timeout: int) -> tuple[bool, str]:
+    tool = ctx.tool(argv[0])
+    if tool is None:
+        return False, f"{argv[0]} not found"
+    try:
+        proc = subprocess.run([tool, *argv[1:]], env=ctx.child_env(), capture_output=True, text=True, errors="replace", timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return False, f"timed out after {timeout}s"
+    except OSError as exc:
+        return False, str(exc)
+    if proc.returncode == 0:
+        return True, "exit 0"
+    tail = (proc.stderr or proc.stdout).strip().splitlines()[-1:] or [""]
+    return False, f"exit {proc.returncode} {tail[0]}".rstrip()
+
+
+def run_reloads(plan: Plan, say: Say) -> None:
+    """Restart the user units and reload the running programs of the packs whose links changed."""
+    for argv in reload_commands(plan, {a.pack for a in plan.actions if a.kind == "link" and a.done}):
+        ok, detail = try_command(plan.ctx, argv, RELOAD_TIMEOUT)
+        say(f"  reload: {' '.join(argv)}" if ok else f"warning: reload failed: {' '.join(argv)}: {detail}")
 
 
 def apply_user_action(a: Action, ctx: Ctx, state: State, backups: Backups, say: Say) -> str:
@@ -166,7 +184,7 @@ def apply_user_action(a: Action, ctx: Ctx, state: State, backups: Backups, say: 
     if a.op == "-":
         undo_user_action(a, ctx, backups, say)
         return ""
-    if a.kind in ("link", "gen"):
+    if a.kind == "link":
         assert dst is not None
         if d.get("backup"):
             backup = str(backups.stash(dst, a.id))
@@ -174,10 +192,7 @@ def apply_user_action(a: Action, ctx: Ctx, state: State, backups: Backups, say: 
             state.record(a.pack, a.id, record_of(a, "replaced", backup))
             state.save()
         dst.parent.mkdir(parents=True, exist_ok=True)
-        if a.kind == "link":
-            symlink_atomic(d["src"], dst)
-        else:
-            write_atomic(dst, d["content"])
+        symlink_atomic(d["src"], dst)
         return backup
     if a.kind == "unit":
         run_tool(ctx, ["systemctl", "--user", "enable", *(["--now"] if d["now"] else []), "--", d["name"]])
@@ -187,7 +202,7 @@ def apply_user_action(a: Action, ctx: Ctx, state: State, backups: Backups, say: 
 
 def undo_user_action(a: Action, ctx: Ctx, backups: Backups, say: Say) -> None:
     d = a.data
-    if a.kind in ("link", "gen"):
+    if a.kind == "link":
         dst = Path(d["dst"])
         if d.get("stash"):
             backups.stash(dst, a.id)
@@ -195,16 +210,11 @@ def undo_user_action(a: Action, ctx: Ctx, backups: Backups, say: Say) -> None:
             if os.path.lexists(dst):
                 raise DotsError(f"{dst} appeared since the plan; left alone")
         else:
-            if a.kind == "link":
-                current = os.readlink(dst) if dst.is_symlink() else None
-                changed = current != d.get("link")
-            else:
-                changed = dst.is_symlink() or not dst.is_file() or sha256_file(dst) != d.get("sha")
-            if changed:
+            if not dst.is_symlink() or os.readlink(dst) != d.get("link"):
                 raise DotsError(f"{dst} changed since the plan; left alone")
             os.unlink(dst)
         restore(d.get("restore", ""), dst, say)
-    elif a.kind in ("unit", "unit-off"):
+    elif a.kind == "unit":
         run_tool(ctx, ["systemctl", "--user", "disable", "--now", "--", d["name"]])
     else:
         raise DotsError(f"cannot undo {a.kind} in the user phase")

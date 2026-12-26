@@ -9,14 +9,14 @@ from pathlib import Path
 from typing import Mapping
 
 from . import docs, doctor, rootbatch
-from .model import PRIV_TOOLS, SYSTEM_PATH, Ctx, DotsError, Repo, Target
+from .model import BASE_STYLE, CONFIGS, PRIV_TOOLS, SYSTEM_PATH, Ctx, DotsError, Repo, Style, Target
 from .pkgmgr import PackageDb
 from .plan import Plan, build_plan, build_uninstall, origin_for, record_of, render
 from .probes import Prober
 from .state import State, locked, validate_state
-from .target import Resolved, Selection, detect, get_target, resolve_selection, select
-from .userexec import list_backups, record_adoptions, run_aur_phase, run_user_phase
-from .validate import expand_collection, load_repo
+from .target import Selection, detect, get_style, get_target, resolve_selection, select
+from .userexec import list_backups, record_adoptions, run_aur_phase, run_reloads, run_user_phase
+from .validate import expand_collection, load_repo, unused_in_style
 
 TOOL_ROOT = Path(__file__).resolve().parents[2]
 COMMANDS = ("plan", "apply", "doctor", "uninstall", "list", "docs")
@@ -70,6 +70,7 @@ def parser() -> argparse.ArgumentParser:
         sp.add_argument("packs", nargs="*", metavar="PACK")
         sp.add_argument("-c", "--collection", action="append", default=[], metavar="COLL")
         sp.add_argument("--target", metavar="T")
+        sp.add_argument("--style", metavar="S", help=f"switch the whole machine to this style ({BASE_STYLE} = plain configs/)")
         sp.add_argument("--allow-repo-move", action="store_true", help="accept that state points at another checkout")
 
     sp = sub.add_parser("plan", parents=[common], help="show what apply would do (default)")
@@ -96,8 +97,8 @@ def parser() -> argparse.ArgumentParser:
     sp.add_argument("--remove-packages", action="store_true")
     sp.add_argument("--force", action="store_true", help="also remove modified items (they are backed up)")
 
-    sp = sub.add_parser("list", parents=[common], help="list packs, collections, targets, installed packs, backups")
-    sp.add_argument("what", nargs="?", default="packs", choices=("packs", "collections", "targets", "installed", "backups"))
+    sp = sub.add_parser("list", parents=[common], help="list packs, collections, targets, styles, installed packs, backups")
+    sp.add_argument("what", nargs="?", default="packs", choices=("packs", "collections", "targets", "styles", "installed", "backups"))
 
     sp = sub.add_parser("docs", parents=[common], help="regenerate docs/PACKS.md")
     sp.add_argument("--check", action="store_true", help="fail if docs are stale or incomplete")
@@ -114,9 +115,11 @@ def cmd_list(repo: Repo, ctx: Ctx, args: argparse.Namespace) -> int:
             print(f"{name}: {' '.join(expand_collection(repo, name))}")
     elif args.what == "targets":
         for t in sorted(repo.targets.values(), key=lambda t: t.id):
-            flag = " (abstract)" if t.abstract else ""
-            parent = f" <- {t.inherits}" if t.inherits else ""
-            print(f"{t.id}{flag}{parent}: {t.description}")
+            print(f"{t.id}: {t.description}")
+    elif args.what == "styles":
+        print(f"{BASE_STYLE}: {CONFIGS}, used wherever a style has nothing of its own")
+        for name, style in repo.styles.items():
+            print(f"{name}: " + (f"broken: {style.problem}" if style.problem else style.description))
     elif args.what == "installed":
         st = load_state(ctx)
         if not st.packs:
@@ -193,17 +196,28 @@ def pick_selection(repo: Repo, state: State, target: Target, packs: list[str], c
     if packs or colls:
         return select(repo, packs, colls), "arguments"
     if state.selection:
-        known = [p for p in state.selection if p in repo.packs]
-        return Selection([], known, []), "state"
+        return remembered(repo, state), "state"
     if not target.default_collection:
         raise DotsError(f"target {target.id} has no default_collection; name packs or -c COLLECTION")
     return select(repo, [], [target.default_collection]), f"default collection {target.default_collection}"
 
 
+def remembered(repo: Repo, state: State) -> Selection:
+    return Selection([], [p for p in state.selection if p in repo.packs])
+
+
+def pick_style(repo: Repo, state: State, target: Target, flag: str | None) -> tuple[Style, str]:
+    if flag:
+        return get_style(repo, flag), "--style"
+    if state.style:
+        return get_style(repo, state.style), "state"
+    return get_style(repo, target.style), "default"
+
+
 @dataclass
 class Session:
     plan: Plan
-    resolved: list[Resolved]
+    style: Style
     header: str
     prober: Prober
 
@@ -214,7 +228,13 @@ def prepare(repo: Repo, ctx: Ctx, args: argparse.Namespace, state: State, *, gua
     prober = Prober(repo, ctx)
     target, how_t = pick_target(repo, state, prober, args.target)
     sel, how_s = pick_selection(repo, state, target, getattr(args, "packs", []), getattr(args, "collection", []))
-    resolved, warnings = resolve_selection(repo, sel, target, prober)
+    style, how_y = pick_style(repo, state, target, getattr(args, "style", None))
+    if style.name != BASE_STYLE and not (ctx.repo / "styles" / style.name).is_dir():
+        raise DotsError(f"style {style.name!r} does not exist in {ctx.repo}")
+    if how_s == "arguments" and (how_y == "--style" or style.name != (state.style or BASE_STYLE)):
+        # A style belongs to the machine: switching covers everything installed, not only what was named.
+        sel.via_collection += [p for p in remembered(repo, state).names if p not in sel.names]
+    resolved, warnings = resolve_selection(repo, sel, target, style, prober)
     plan = build_plan(ctx, target, resolved, state, PackageDb(ctx))
     if guard and not state.repo_root and not getattr(args, "allow_repo_move", False):
         others = sorted({a.data["other_checkout"] for a in plan.actions if a.data.get("other_checkout")})
@@ -223,13 +243,25 @@ def prepare(repo: Repo, ctx: Ctx, args: argparse.Namespace, state: State, *, gua
                 f"your links point into another checkout ({', '.join(others)}), not {ctx.repo}. "
                 f"Run dots from there (or pass --repo {others[0]}), or pass --allow-repo-move to relink them here."
             )
+    if style.name != BASE_STYLE:
+        warnings += unused_in_style(repo, style.name)
     plan.warnings = warnings + plan.warnings
+    plan.orphans = [p for p in state.packs if p not in repo.packs]
+    if how_s == "state" and target.default_collection:
+        missing = [p for p in expand_collection(repo, target.default_collection) if p not in {r.name for r in resolved}]
+        if missing:
+            plan.hints.append(f"collection {target.default_collection} also has {', '.join(missing)}; add with: ./dots apply {' '.join(missing)}")
+    styled = [r.name for r in resolved if r.styled]
     header = (
         f"target: {target.id} ({how_t})\n"
         f"repo:   {ctx.repo}\n"
-        f"packs:  {' '.join(r.name for r in resolved) or '(none)'} ({how_s})"
+        f"packs:  {' '.join(r.name for r in resolved) or '(none)'} ({how_s})\n"
+        f"style:  {style.name} ({how_y})"
     )
-    return Session(plan, resolved, header, prober)
+    if style.name != BASE_STYLE:
+        rest = [r.name for r in resolved if not r.styled]
+        header += f"; own version: {' '.join(styled) or '(none)'}; {BASE_STYLE}: {' '.join(rest) or '(none)'}"
+    return Session(plan, style, header, prober)
 
 
 def cmd_plan(repo: Repo, ctx: Ctx, args: argparse.Namespace) -> int:
@@ -256,8 +288,8 @@ def skip_actions(plan: Plan, args: argparse.Namespace) -> None:
     for a in plan.actions:
         if not a.is_change:
             continue
-        if a.phase == "root" and (args.user_only or not plan.target.privileged):
-            a.op, a.note = "?", "skipped: " + ("--user-only" if args.user_only else f"{plan.target.id} is not privileged")
+        if a.phase == "root" and args.user_only:
+            a.op, a.note = "?", "skipped: --user-only"
         elif a.phase == "aur" and (not args.aur or args.user_only):
             a.op, a.note = "?", "skipped: needs --aur"
         else:
@@ -284,8 +316,8 @@ def cmd_apply(repo: Repo, ctx: Ctx, args: argparse.Namespace) -> int:
         say(render(plan))
         if plan.errors:
             return 1
-        selection = list(dict.fromkeys(state.selection + [r.name for r in sess.resolved]))
-        meta_changed = (state.repo_root, state.target, state.selection) != (str(ctx.repo), plan.target.id, selection)
+        selection = list(dict.fromkeys(state.selection + [r.name for r in plan.packs]))
+        meta_changed = (state.repo_root, state.target, state.style, state.selection) != (str(ctx.repo), plan.target.id, sess.style.name, selection)
         forgets = [a for a in plan.actions if a.op == "?" and a.data.get("forget")]
         if not plan.changes() and not plan.adoptions() and not forgets and not meta_changed:
             say("nothing to do")
@@ -293,7 +325,8 @@ def cmd_apply(repo: Repo, ctx: Ctx, args: argparse.Namespace) -> int:
         if plan.changes():
             confirm(args, "Apply these changes?")
         record_adoptions(plan, state)
-        state.set_meta(ctx.repo, plan.target.id, selection)
+        # The new style counts only once root is done: a stopped switch must not look like a finished one.
+        state.set_meta(ctx.repo, plan.target.id, state.style, selection)
         state.save()
         if plan.changes():
             say("applying:")
@@ -303,8 +336,11 @@ def cmd_apply(repo: Repo, ctx: Ctx, args: argparse.Namespace) -> int:
                 say(f"error: {e}")
             say("stopped before the user phase; nothing in your home was changed")
             return 1
+        state.set_meta(ctx.repo, plan.target.id, sess.style.name, selection)
+        state.save()
         errors += run_aur_phase(plan, state, say)
         errors += run_user_phase(plan, state, say)
+        run_reloads(plan, say)
         print_notes(plan)
         for e in errors:
             say(f"error: {e}")
@@ -314,7 +350,7 @@ def cmd_apply(repo: Repo, ctx: Ctx, args: argparse.Namespace) -> int:
 
 def post_doctor(repo: Repo, ctx: Ctx, args: argparse.Namespace, state: State) -> None:
     sess = prepare(repo, ctx, argparse.Namespace(target=None, packs=[], collection=[]), state, guard=False)
-    text, _ = doctor.render(doctor.run(sess.plan, sess.prober, state, PackageDb(ctx)), verbose=False)
+    text, _ = doctor.render(doctor.run(sess.plan, sess.prober, state), verbose=False)
     say(text)
 
 
@@ -322,7 +358,7 @@ def cmd_doctor(repo: Repo, ctx: Ctx, args: argparse.Namespace) -> int:
     state = load_state(ctx)
     sess = prepare(repo, ctx, args, state, guard=False)
     say(sess.header)
-    results = doctor.run(sess.plan, sess.prober, state, PackageDb(ctx))
+    results = doctor.run(sess.plan, sess.prober, state)
     if state.repo_root and state.repo_root != str(ctx.repo):
         results.insert(0, doctor.Result("-", "repo", "error", False, f"state belongs to {state.repo_root}", "use that checkout"))
     text, errors = doctor.render(results, args.verbose)

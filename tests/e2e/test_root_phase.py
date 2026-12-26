@@ -11,7 +11,7 @@ from dots.pkgmgr import PackageDb
 from dots.plan import build_plan
 from dots.probes import Prober
 from dots.state import State
-from dots.target import get_target, resolve_selection, select
+from dots.target import get_style, get_target, resolve_selection, select
 from dots.validate import load_repo
 from tests.helpers import BIN, Sandbox, snapshot
 
@@ -102,7 +102,7 @@ class TestFailures(RootCase):
         ctx = Ctx(self.sb.repo, self.sb.repo, self.sb.home, self.sb.root, self.sb.state, BIN)
         target = get_target(repo, "arch-laptop")
         prober = Prober(repo, ctx)
-        packs, _ = resolve_selection(repo, select(repo, ["qsfull"], []), target, prober)
+        packs, _ = resolve_selection(repo, select(repo, ["qsfull"], []), target, get_style(repo, "base"), prober)
         plan = build_plan(ctx, target, packs, State.load(self.sb.state), PackageDb(ctx))
         self.assertIn("!", {a.op for a in plan.actions if a.id == f"file:{POLICY}"})
         dst.write_text("<policyconfig>edited after the plan</policyconfig>\n")
@@ -193,7 +193,7 @@ class TestSystemdUnits(RootCase):
     def test_daemon_reload_for_unit_files_under_usr_local(self) -> None:
         self.thresholds(True)
         self.edit_pack('dst = "/etc/systemd/system/qs-charge-limit.service"', 'dst = "/usr/local/lib/systemd/system/qs-charge-limit.service"')
-        self.edit_pack("enable = true\nnow = true", "enable = false\nnow = false")
+        self.edit_pack('[[unit]]\nname = "qs-charge-limit.service"\nscope = "system"\nnow = true\nwhen = ["battery-thresholds"]\n', "")
         script = self.sb.run("plan", "qsfull", "--show-root-script").out.split("root script:\n", 1)[1]
         self.assertIn("systemctl daemon-reload", script)
 
@@ -212,7 +212,7 @@ class TestOtherTarget(RootCase):
 
     def test_skips_are_reported(self) -> None:
         out = self.apply("-c", "all")
-        self.assertIn("warning: skip qsfull: unsupported on other-server", out)
+        self.assertIn("warning: skip qsfull: not packaged for other-server", out)
         self.assertIn("warning: skip gamma: not packaged for other-server", out)
         self.assertEqual(self.sb.calls_of("pacman"), [])
 

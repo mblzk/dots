@@ -29,46 +29,13 @@ mode = "0755"
 
 # The greeter runs as its own user, which cannot read the home directory: everything it shows
 # is a root-owned copy, including what it shares with the bar.
-[[system_file]]
-src = "packs/greetd/system/greeter/shell.qml"
-dst = "/usr/local/share/greeter/shell.qml"
-
-[[system_file]]
-src = "packs/greetd/system/greeter/Greeter.qml"
-dst = "/usr/local/share/greeter/Greeter.qml"
-
-[[system_file]]
-src = "packs/greetd/system/greeter/Login.qml"
-dst = "/usr/local/share/greeter/Login.qml"
-
-[[system_file]]
-src = "packs/greetd/system/greeter/Drift.qml"
-dst = "/usr/local/share/greeter/Drift.qml"
-
-[[system_file]]
-src = "packs/greetd/system/greeter/PowerMenu.qml"
-dst = "/usr/local/share/greeter/PowerMenu.qml"
-
-[[system_file]]
-src = "configs/quickshell/Theme.qml"
-dst = "/usr/local/share/greeter/Theme.qml"
-
-[[system_file]]
-src = "configs/quickshell/shapes.js"
-dst = "/usr/local/share/greeter/shapes.js"
-
-[[system_file]]
-src = "configs/quickshell/constellation.js"
-dst = "/usr/local/share/greeter/constellation.js"
-
-[[system_file]]
-src = "configs/wallpapers/over-the-shoulder.jxl"
-dst = "/usr/local/share/greeter/wallpaper.jxl"
+[[system_dir]]
+src = "configs/greeter"
+dst = "/usr/local/share/greeter"
 
 [[unit]]
 name = "greetd.service"
 scope = "system"
-enable = true
 
 [[doctor]]
 name = "no-autologin"

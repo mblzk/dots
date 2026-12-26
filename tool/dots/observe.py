@@ -34,14 +34,10 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def sha256_bytes(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
-
-
 def inspect(path: Path) -> PathInfo:
     try:
         st = path.lstat()
-    except FileNotFoundError:
+    except (FileNotFoundError, NotADirectoryError):
         return PathInfo(path, False)
     if stat.S_ISLNK(st.st_mode):
         return PathInfo(path, True, True, os.readlink(path), os.path.realpath(path), "link", uid=st.st_uid, gid=st.st_gid)

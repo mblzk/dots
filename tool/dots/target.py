@@ -1,12 +1,12 @@
-"""Target detection and per-target resolution of packs."""
+"""Target detection, and what each pack comes down to on this target in this style."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
-from .model import DotsError, Group, Link, Override, Pack, Replace, Repo, SystemFile, Target, Unit
+from .model import BASE_STYLE, DotsError, Group, Link, Pack, Repo, Style, SystemFile, Target, Unit
 from .probes import Prober, os_ids
-from .validate import expand_collection
+from .validate import expand_collection, expand_system_dir, styled_src
 
 
 @dataclass
@@ -19,85 +19,76 @@ class Resolved:
     system_files: list[SystemFile] = field(default_factory=list)
     units: list[Unit] = field(default_factory=list)
     groups: list[Group] = field(default_factory=list)
-    replaces: list[Replace] = field(default_factory=list)
     gated: list[tuple[str, str]] = field(default_factory=list)
-    override: Override | None = None
+    styled: bool = False
 
     @property
     def name(self) -> str:
         return self.pack.name
 
-    def probe_overrides(self) -> dict[str, bool]:
-        return self.override.probe_values if self.override else {}
-
 
 def get_target(repo: Repo, tid: str) -> Target:
     if tid not in repo.targets:
         raise DotsError(f"unknown target {tid!r} (known: {', '.join(sorted(repo.targets))})")
-    t = repo.targets[tid]
-    if t.abstract:
-        raise DotsError(f"target {tid!r} is abstract; pick one that inherits it")
-    return t
+    return repo.targets[tid]
+
+
+def get_style(repo: Repo, name: str) -> Style:
+    if name == BASE_STYLE:
+        return Style(BASE_STYLE)
+    if name not in repo.styles:
+        raise DotsError(f"unknown style {name!r} (known: {', '.join([BASE_STYLE, *sorted(repo.styles)])}); choose one with --style")
+    style = repo.styles[name]
+    if style.problem:
+        raise DotsError(f"style {name!r} cannot be used: {style.problem}")
+    return style
 
 
 def detect(repo: Repo, prober: Prober) -> Target:
     ids = set(os_ids(prober.ctx))
-    matches = []
-    for t in repo.targets.values():
-        if t.abstract or not t.expect_os:
-            continue
-        if not ids & set(t.expect_os):
-            continue
-        # Real probe results only: probe_values pins describe the target, they must not fake a match.
-        if prober.holds(t.expect_probes, None):
-            matches.append(t)
+    matches = [t for t in repo.targets.values() if ids & set(t.expect_os) and prober.holds(t.expect_probes)]
     if len(matches) != 1:
         found = ", ".join(sorted(m.id for m in matches)) or "none"
         raise DotsError(f"cannot auto-detect the target (os ids {sorted(ids)}, matching: {found}); pass --target")
     return matches[0]
 
 
-def override_for(pack: Pack, target: Target) -> Override | None:
-    for tid in target.lineage:
-        if tid in pack.overrides:
-            return pack.overrides[tid]
-    return None
-
-
 def support(pack: Pack, target: Target) -> tuple[str | None, list[tuple[str, str]]]:
     """(reason it is unsupported or None, packages as (manager, name))."""
-    ov = override_for(pack, target)
-    if ov is not None and ov.unsupported:
-        return f"unsupported on {target.id}: {ov.unsupported}", []
-    pkgs = ov.packages if ov is not None and ov.packages is not None else pack.packages
+    pkgs = pack.packages
     if pkgs and not any(m in pkgs for m in target.managers):
         have = ", ".join(sorted(pkgs))
         return f"not packaged for {target.id} (managers {', '.join(target.managers)}; pack has {have})", []
     return None, [(m, p) for m in target.managers for p in (pkgs or {}).get(m, ())]
 
 
-def resolve_pack(pack: Pack, target: Target, prober: Prober) -> Resolved:
-    ov = override_for(pack, target)
+def resolve_pack(pack: Pack, target: Target, style: Style, prober: Prober) -> Resolved:
     reason, packages = support(pack, target)
     if reason is not None:
-        return Resolved(pack, False, reason, override=ov)
-    res = Resolved(pack, True, packages=packages, override=ov)
+        return Resolved(pack, False, reason)
+    own = style.packages.get(pack.name, {})
+    extra = [(m, p) for m in target.managers for p in own.get(m, ()) if (m, p) not in packages]
+    res = Resolved(pack, True, packages=packages + extra, styled=bool(extra))
+    root = prober.ctx.repo
 
-    pv = ov.probe_values if ov else {}
-    groups = (
-        ("link", pack.links if ov is None or ov.links is None else ov.links, res.links),
-        ("system_file", pack.system_files if ov is None or ov.system_files is None else ov.system_files, res.system_files),
-        ("unit", pack.units if ov is None or ov.units is None else ov.units, res.units),
-        ("group", pack.groups, res.groups),
-        ("replaces", pack.replaces, res.replaces),
-    )
-    for kind, items, sink in groups:
-        for it in items:
-            if prober.holds(it.when, target, pack, pv):
-                sink.append(it)
-            else:
-                label = getattr(it, "dst", None) or getattr(it, "name", "")
-                res.gated.append((f"{kind} {label}", f"when {' '.join(it.when)} is false"))
+    def holds(kind: str, name: str, when: tuple[str, ...]) -> bool:
+        if prober.holds(when, pack):
+            return True
+        res.gated.append((f"{kind} {name}", f"when {' '.join(when)} is false"))
+        return False
+
+    def source(src: str) -> str:
+        chosen = styled_src(src, style.name, root)
+        res.styled |= chosen != src
+        return chosen
+
+    res.links = [replace(ln, src=source(ln.src)) for ln in pack.links if holds("link", ln.dst, ln.when)]
+    res.system_files = [replace(sf, src=source(sf.src)) for sf in pack.system_files if holds("system_file", sf.dst, sf.when)]
+    for sd in pack.system_dirs:
+        if holds("system_dir", sd.dst, sd.when):
+            res.system_files += expand_system_dir(sd, source(sd.src), root)
+    res.units = [u for u in pack.units if holds("unit", u.name, u.when)]
+    res.groups = [g for g in pack.groups if holds("group", g.name, g.when)]
     return res
 
 
@@ -124,7 +115,6 @@ def order_with_requires(repo: Repo, names: list[str]) -> list[str]:
 class Selection:
     explicit: list[str]
     via_collection: list[str]
-    collections: list[str]
 
     @property
     def names(self) -> list[str]:
@@ -141,15 +131,15 @@ def select(repo: Repo, packs: list[str], collections: list[str]) -> Selection:
     via: list[str] = []
     for c in collections:
         via += [p for p in expand_collection(repo, c) if p not in via]
-    return Selection(list(packs), via, list(collections))
+    return Selection(list(packs), via)
 
 
-def resolve_selection(repo: Repo, sel: Selection, target: Target, prober: Prober) -> tuple[list[Resolved], list[str]]:
+def resolve_selection(repo: Repo, sel: Selection, target: Target, style: Style, prober: Prober) -> tuple[list[Resolved], list[str]]:
     """Returns supported packs in dependency order and warnings for skipped ones."""
     warnings: list[str] = []
     out: list[Resolved] = []
     for name in order_with_requires(repo, sel.names):
-        res = resolve_pack(repo.packs[name], target, prober)
+        res = resolve_pack(repo.packs[name], target, style, prober)
         if not res.supported:
             if name in sel.explicit:
                 raise DotsError(f"pack {name!r} is {res.reason}")

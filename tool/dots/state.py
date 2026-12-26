@@ -13,7 +13,7 @@ from typing import Any, Iterator
 
 from .model import MANAGERS, Ctx, DotsError
 from .observe import invoking_user
-from .validate import ENTRY_RE, NAME_RE, PACKAGE_RE, SYSTEM_PREFIXES, UNIT_RE, USER_RE, path_problem
+from .validate import NAME_RE, PACKAGE_RE, SYSTEM_PREFIXES, UNIT_RE, USER_RE, path_problem
 
 STATE_SCHEMA = 1
 
@@ -69,17 +69,15 @@ class State:
         return self.data.get("target")
 
     @property
+    def style(self) -> str | None:
+        return self.data.get("style")
+
+    @property
     def selection(self) -> list[str]:
         return list(self.data.get("selection", []))
 
     def item(self, pack: str, item_id: str) -> dict[str, Any] | None:
         return self.packs.get(pack, {}).get("items", {}).get(item_id)
-
-    def find(self, item_id: str) -> tuple[str, dict[str, Any]] | None:
-        for name, entry in self.packs.items():
-            if item_id in entry.get("items", {}):
-                return name, entry["items"][item_id]
-        return None
 
     def record(self, pack: str, item_id: str, info: dict[str, Any]) -> None:
         entry = self.packs.setdefault(pack, {"items": {}})
@@ -98,9 +96,10 @@ class State:
         self.packs.pop(pack, None)
         self.data["selection"] = [p for p in self.selection if p != pack]
 
-    def set_meta(self, repo_root: Path, target: str, selection: list[str]) -> None:
+    def set_meta(self, repo_root: Path, target: str, style: str | None, selection: list[str]) -> None:
         self.data["repo_root"] = str(repo_root)
         self.data["target"] = target
+        self.data["style"] = style
         self.data["selection"] = selection
 
     def save(self) -> None:
@@ -126,13 +125,11 @@ def locked(state_dir: Path) -> Iterator[None]:
 STAMP_RE = re.compile(r"\d{8}T\d{6}_[0-9a-f]{6}")
 STAMP_LEN = 22
 HEX64_RE = re.compile(r"[0-9a-f]{64}")
-ORIGINS = {"created", "replaced", "adopted", "present", "installed", "disabled"}
+ORIGINS = {"created", "replaced", "adopted", "present", "installed"}
 KEYS = {
     "link": {"kind", "dst", "link", "target", "origin"},
-    "gen": {"kind", "dst", "sha", "origin"},
     "file": {"kind", "dst", "dst_rel", "mode", "owner", "group", "sha", "origin"},
     "unit": {"kind", "name", "scope", "origin"},
-    "unit-off": {"kind", "name", "scope", "origin"},
     "package": {"kind", "manager", "name", "origin"},
     "group": {"kind", "name", "user", "origin"},
 }
@@ -142,8 +139,9 @@ def validate_state(state: State, ctx: Ctx) -> None:
     """state.json is user-writable; everything in it must look exactly like what dots writes."""
     problems = []
     data = state.data
-    if data.get("target") is not None and not (isinstance(data["target"], str) and NAME_RE.fullmatch(data["target"])):
-        problems.append("target: invalid")
+    for key in ("target", "style"):
+        if data.get(key) is not None and not (isinstance(data[key], str) and NAME_RE.fullmatch(data[key])):
+            problems.append(f"{key}: invalid")
     if data.get("repo_root") is not None and not (isinstance(data["repo_root"], str) and data["repo_root"].startswith("/")):
         problems.append("repo_root: invalid")
     sel = data.get("selection", [])
@@ -175,24 +173,20 @@ def record_problem(aid: str, rec: Any, ctx: Ctx) -> str | None:
     if kind not in KEYS:
         return f"unknown kind {kind!r}"
     keys = set(rec)
-    if not KEYS[kind] <= keys or keys - KEYS[kind] - ({"backup"} if kind in ("link", "gen", "file") else set()):
+    if not KEYS[kind] <= keys or keys - KEYS[kind] - ({"backup"} if kind in ("link", "file") else set()):
         return f"unexpected keys {sorted(keys)}"
     if rec["origin"] not in ORIGINS:
         return f"unknown origin {rec['origin']!r}"
     if any(not isinstance(v, str) for k, v in rec.items() if k != "mode"):
         return "non-string value"
     prefix, _, rest = aid.partition(":")
-    if kind in ("link", "gen"):
+    if kind == "link":
         if prefix != kind or path_problem(rest) or not rest.startswith("~/") or rest == "~/":
             return "id is not a valid home path"
-        if kind == "gen" and not (rest.startswith("~/.config/autostart/") and ENTRY_RE.fullmatch(rest[len("~/.config/autostart/"):])):
-            return "generated file outside ~/.config/autostart"
         if rec["dst"] != str(ctx.expand(rest)):
             return "dst does not match the id"
-        if kind == "link" and not (rec["link"].startswith("/") and rec["target"].startswith("/")):
+        if not (rec["link"].startswith("/") and rec["target"].startswith("/")):
             return "link target must be absolute"
-        if kind == "gen" and not HEX64_RE.fullmatch(rec["sha"]):
-            return "bad sha"
         if "backup" in rec and not user_backup_ok(rec["backup"], rest, ctx):
             return "backup path is not one dots creates"
         return None
@@ -210,8 +204,8 @@ def record_problem(aid: str, rec: Any, ctx: Ctx) -> str | None:
         if "backup" in rec and not root_backup_ok(rec["backup"], rel, ctx):
             return "backup path is not one dots creates"
         return None
-    if kind in ("unit", "unit-off"):
-        if rec["scope"] not in ("system", "user") or not UNIT_RE.fullmatch(rec["name"]) or aid != f"{kind}:{rec['scope']}:{rec['name']}":
+    if kind == "unit":
+        if rec["scope"] not in ("system", "user") or not UNIT_RE.fullmatch(rec["name"]) or aid != f"unit:{rec['scope']}:{rec['name']}":
             return "bad unit"
         return None
     if kind == "package":
