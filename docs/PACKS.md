@@ -87,6 +87,7 @@ Docs: [packs/hyprland/README.md](../packs/hyprland/README.md)
 Packages: pacman: hyprland, hyprpaper, swayidle, slurp, grim, wl-clipboard, libnotify, alsa-utils, easyeffects, networkmanager, network-manager-applet, brightnessctl, pipewire, pipewire-alsa, pipewire-pulse, wireplumber, xdg-desktop-portal-hyprland, xdg-desktop-portal-gtk
 
 - link `configs/hypr` → `~/.config/hypr`
+- link `configs/wallpapers` → `~/.config/wallpapers`
 
 ### kitty
 

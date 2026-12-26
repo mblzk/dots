@@ -6,7 +6,7 @@ program that config starts or binds keys to:
 
 | Package | Used for |
 |---|---|
-| hyprpaper | wallpaper (`hyprpaper.conf`) |
+| hyprpaper | wallpapers: a random one at login, another every 30 minutes (`hyprpaper.conf`) |
 | swayidle | lock before suspend (`before-sleep` only, no idle timeout) |
 | slurp, grim, wl-clipboard | `scripts/screenshot.sh` (region/full, copied to the clipboard) |
 | libnotify | `notify-send` for volume, brightness and screenshot notifications |
@@ -24,11 +24,18 @@ The old `deps` collection (swayidle, slurp) is folded into this pack.
   libnotify, alsa-utils, easyeffects, networkmanager, network-manager-applet,
   brightnessctl, pipewire, pipewire-alsa, pipewire-pulse, wireplumber,
   xdg-desktop-portal-hyprland, xdg-desktop-portal-gtk.
-- Symlink `~/.config/hypr` -> `configs/hypr`.
+- Symlinks `~/.config/hypr` -> `configs/hypr` and `~/.config/wallpapers` ->
+  `configs/wallpapers`.
 
 ## Manual steps
 - If NetworkManager does not manage the network yet: `sudo systemctl enable --now NetworkManager`.
 - Log in to Hyprland from the login screen (the `sddm` pack) or a TTY (`start-hyprland`).
+
+## Wallpapers
+hyprpaper rotates through every image in `configs/wallpapers`; add or delete files there to
+change the set. They are original renders at 3840x2160, kept as JPEG XL because JPEG leaves
+visible bands in the dark gradients (`cjxl -d 0.3 in.png out.jxl`). swaylock always shows
+`before-sunrise.jxl`.
 
 ## Troubleshooting
 - `hyprctl configerrors` lists config errors after a reload.

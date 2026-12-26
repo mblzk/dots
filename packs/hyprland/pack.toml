@@ -27,3 +27,8 @@ pacman = [
 [[link]]
 src = "configs/hypr"
 dst = "~/.config/hypr"
+
+# Used by hyprpaper and swaylock.
+[[link]]
+src = "configs/wallpapers"
+dst = "~/.config/wallpapers"
