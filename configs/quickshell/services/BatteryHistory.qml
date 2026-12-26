@@ -72,7 +72,7 @@ Singleton {
 
     Process {
         id: proc
-        command: ["sh", Quickshell.shellDir + "/scripts/battery-history.sh", String(root.span)]
+        command: ["sh", Quickshell.shellDir + "/services/scripts/battery-history.sh", String(root.span)]
         stdout: StdioCollector {
             onStreamFinished: root._parse(text)
         }

@@ -1,4 +1,4 @@
-"""The bar's notification service, run by a real Quickshell on a private bus, without a display."""
+"""The notification service every shell shares, run by a real Quickshell on a private bus, without a display."""
 
 import json
 import os
@@ -26,7 +26,6 @@ SHELL = """
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import qs
 import qs.services
 
 ShellRoot {
@@ -48,7 +47,7 @@ ShellRoot {
     IpcHandler {
         target: "test"
         function pause(): void { Notices.togglePause(); }
-        function popup(name: string): void { Popups.open = name; }
+        function list(open: bool): void { Notices.listOpen = open; }
         function screen(name: string): void { Notices.screen = name; }
         function point(index: int, on: bool): void { Notices.live[index].pointedAt = on; }
         function remove(): void { Notices.remove(Notices.live[0]); }
@@ -66,7 +65,6 @@ class TestNotices(unittest.TestCase):
         self.tmp = Path(tmp.name)
         self.config = self.tmp / "config"
         (self.config / "services").mkdir(parents=True)
-        shutil.copy(QML / "Popups.qml", self.config)
         shutil.copy(QML / "services/Notices.qml", self.config / "services")
         (self.config / "shell.qml").write_text(SHELL)
         self.log = self.tmp / "log"
@@ -205,7 +203,7 @@ class TestNotices(unittest.TestCase):
         self.wait(lambda s: len(s["live"]) == 8 and "19" in self.names(s["live"]))
 
     def test_update_in_the_open_list_while_paused(self) -> None:
-        self.call("popup", "notices")
+        self.call("list", "true")
         notice = self.send("copy", "1%")
         self.send("other")
         self.wait(lambda s: len(s["past"]) == 2)
@@ -224,12 +222,12 @@ class TestNotices(unittest.TestCase):
         self.assertEqual(self.state()["past"], [])
 
     def test_progress_with_the_list_open(self) -> None:
-        self.call("popup", "notices")
+        self.call("list", "true")
         notice = 0
         for i in range(30):
             notice = self.send("copy", f"{i}%", replaces=notice)
         self.wait(lambda s: [n["body"] for n in s["past"]] == ["29%"])
-        self.call("popup", "")
+        self.call("list", "false")
         self.send("copy", "30%", replaces=notice)
         self.wait(lambda s: [n["body"] for n in s["live"]] == ["30%"])
 

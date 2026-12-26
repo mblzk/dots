@@ -20,7 +20,7 @@ opens its menu over them. Log out, reboot and shut down have to be held. Each op
 the button into another of the shapes in `configs/quickshell/shapes.js`; drop one from
 `names` to retire it.
 
-Hardware is discovered at startup (`configs/quickshell/scripts/caps.sh`), so batteries,
+Hardware is discovered at startup (`configs/quickshell/services/scripts/caps.sh`), so batteries,
 radios, interfaces and the root helpers only show up in the UI when they exist.
 
 ## System changes

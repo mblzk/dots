@@ -120,7 +120,7 @@ Singleton {
     Process {
         id: probe
         running: true
-        command: ["sh", Quickshell.shellDir + "/scripts/caps.sh"]
+        command: ["sh", Quickshell.shellDir + "/services/scripts/caps.sh"]
         stdout: StdioCollector {
             onStreamFinished: root._parse(text)
         }

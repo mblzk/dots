@@ -4,7 +4,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Services.Notifications
-import qs
 
 // The session's notification server. A notice is on screen (`live`), waiting out a pause
 // (`held`), or in the list behind the bell (`past`).
@@ -20,12 +19,14 @@ Singleton {
     property var past: []
     // Where the notices are; it stays put while any are showing.
     property string screen: ""
+    // Set by a shell that has a list of past notices, while that list is open.
+    property bool listOpen: false
 
     readonly property int maxLive: 8
     readonly property int maxPast: 20
     // Characters kept of a text; stripping markup from a very long one would block the shell.
     readonly property int maxText: 4000
-    // How long NoticeStack takes to close one.
+    // How long a shell may take to fade one out.
     readonly property int leaveTime: 280
 
     component Notice: Scope {
@@ -239,7 +240,7 @@ Singleton {
             return;
         }
         // The open list is where it would go anyway.
-        if (Popups.open === "notices" && !notice.critical) {
+        if (root.listOpen && !notice.critical) {
             _remember(notice);
             return;
         }
@@ -307,13 +308,13 @@ Singleton {
             notice.time = Date.now();
             notice.count = 1;
             // Left where it is in the open list, so nothing moves under the pointer.
-            if (Popups.open === "notices" && !notice.critical)
+            if (root.listOpen && !notice.critical)
                 return;
             past = past.filter(n => n !== notice);
             _add(notice);
         } else {
             notice.spent = 0;
-            if (notice.closing && (Popups.open !== "notices" || notice.critical)) {
+            if (notice.closing && (!root.listOpen || notice.critical)) {
                 notice.closing = false;
                 _makeRoom(notice);
             }
@@ -327,7 +328,7 @@ Singleton {
 
     function _remember(notice) {
         // While the list is open an app's updates belong in the entry, not in a new one each.
-        if (Popups.open !== "notices")
+        if (!root.listOpen)
             _release(notice);
         notice.closing = false;
         notice.withdrawn = false;
@@ -365,14 +366,11 @@ Singleton {
         }).trim();
     }
 
-    Connections {
-        target: Popups
-        function onOpenChanged() {
-            if (Popups.open === "notices")
-                root.live.filter(n => !n.critical).forEach(root.close);
-            else
-                root.past.forEach(root._release);
-        }
+    onListOpenChanged: {
+        if (listOpen)
+            live.filter(n => !n.critical).forEach(close);
+        else
+            past.forEach(_release);
     }
 
     Connections {

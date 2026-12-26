@@ -4,6 +4,7 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs
 import qs.components
+import qs.services
 import "constellation.js" as Constellation
 import "shapes.js" as Shapes
 
@@ -15,11 +16,11 @@ PanelWindow {
     id: root
 
     readonly property var actions: [
-        { name: "Lock", run: ["sh", "-c", "swaylock -C ~/.config/swaylock/swaylock.conf"] },
-        { name: "Suspend", run: ["systemctl", "suspend"] },
-        { name: "Log out", hold: true },
-        { name: "Reboot", hold: true, run: ["systemctl", "reboot"] },
-        { name: "Shut down", hold: true, run: ["systemctl", "poweroff"] }
+        { name: "Lock", run: Session.lock },
+        { name: "Suspend", run: Session.suspend },
+        { name: "Log out", hold: true, run: Session.logOut },
+        { name: "Reboot", hold: true, run: Session.reboot },
+        { name: "Shut down", hold: true, run: Session.powerOff }
     ]
     readonly property int holdTime: 800
     readonly property int buttonSize: 56
@@ -45,12 +46,8 @@ PanelWindow {
     }
 
     function run(index) {
-        const action = actions[index];
         open = false;
-        if (action.run)
-            Quickshell.execDetached(action.run);
-        else
-            Hyprland.dispatch(Hyprland.usingLua ? "hl.dsp.exit()" : "exit");
+        actions[index].run();
     }
 
     function press(index) {

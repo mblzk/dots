@@ -3,7 +3,6 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import qs.components
 
 // Device inventory for the device manager. Read-only sysfs while the window is open: a full
 // scan on open, then just power state every 2 s. Changes go through Privileged (root) except
@@ -186,7 +185,7 @@ Singleton {
 
     Process {
         id: full
-        command: ["sh", Quickshell.shellDir + "/scripts/devices.sh"]
+        command: ["sh", Quickshell.shellDir + "/services/scripts/devices.sh"]
         stdout: StdioCollector {
             onStreamFinished: root._parseFull(text)
         }
@@ -194,7 +193,7 @@ Singleton {
 
     Process {
         id: stateProc
-        command: ["sh", Quickshell.shellDir + "/scripts/devices.sh", "state"]
+        command: ["sh", Quickshell.shellDir + "/services/scripts/devices.sh", "state"]
         stdout: StdioCollector {
             onStreamFinished: if (root.open && !full.running)
                 root._parseState(text)

@@ -68,6 +68,12 @@ ShellRoot {
         value: root.observatoryShown
     }
 
+    Binding {
+        target: Notices
+        property: "listOpen"
+        value: Popups.open === "notices"
+    }
+
     IpcHandler {
         target: "bar"
 
