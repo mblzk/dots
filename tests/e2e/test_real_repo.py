@@ -8,7 +8,7 @@ import unittest
 from dots.validate import load_repo
 from tests.helpers import BIN, REPO_ROOT, Sandbox
 
-CONFIG_LINKS = ["anyrun", "hypr", "kitty", "nvim", "quickshell", "ranger", "swaylock"]
+CONFIG_LINKS = ["hypr", "kitty", "nvim", "quickshell", "ranger", "swaylock"]
 SPACER = REPO_ROOT / "styles/spacer"
 
 
@@ -43,7 +43,6 @@ class TestArchLaptop(unittest.TestCase):
         self.assertIn("(default collection desktop)", res.out)
         for name in CONFIG_LINKS:
             self.assertIn(f"+ link ~/.config/{name} -> {source(name)}", res.out)
-        self.assertIn("+ aur anyrun-git  (needs apply --aur)", res.out)
         self.assertNotIn("error:", res.out)
 
     def test_existing_setup_is_adopted_then_plan_is_clean(self) -> None:
@@ -90,7 +89,7 @@ class TestShim(unittest.TestCase):
         self.assertEqual(subprocess.run(["bash", "-n", str(REPO_ROOT / "dots")]).returncode, 0)
         res = self.run_shim("list", "collections")
         self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertIn("desktop: nvim kitty ranger git zsh greetd hyprland anyrun quickshell swaylock", res.stdout)
+        self.assertIn("desktop: nvim kitty ranger git zsh greetd hyprland quickshell swaylock", res.stdout)
 
     def test_plan_through_shim_with_fake_root(self) -> None:
         sb = Sandbox(self, repo=None)

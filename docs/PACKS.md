@@ -13,7 +13,7 @@ Do not edit by hand; `./dots docs --check` fails when this file is stale.
 
 | Collection | Packs | Description |
 |---|---|---|
-| desktop | nvim, kitty, ranger, git, zsh, greetd, hyprland, anyrun, quickshell, swaylock | The full Hyprland desktop |
+| desktop | nvim, kitty, ranger, git, zsh, greetd, hyprland, quickshell, swaylock | The full Hyprland desktop |
 | minimal | nvim, kitty, ranger | Editor, terminal and file manager |
 
 ## Styles
@@ -28,20 +28,6 @@ Do not edit by hand; `./dots docs --check` fails when this file is stale.
 - `has-battery`: glob_exists `/sys/class/power_supply/BAT*`
 
 ## Packs
-
-### anyrun
-
-anyrun application launcher configuration
-
-Docs: [packs/anyrun/README.md](../packs/anyrun/README.md)
-
-| Target | Supported | Packages |
-|---|---|---|
-| arch-laptop | yes | aur:anyrun-git |
-
-Packages: aur: anyrun-git
-
-- link `configs/anyrun` → `~/.config/anyrun`
 
 ### git
 

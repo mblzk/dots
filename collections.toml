@@ -5,4 +5,4 @@ packs = ["nvim", "kitty", "ranger"]
 [collections.desktop]
 description = "The full Hyprland desktop"
 include = ["minimal"]
-packs = ["git", "zsh", "greetd", "hyprland", "anyrun", "quickshell", "swaylock"]
+packs = ["git", "zsh", "greetd", "hyprland", "quickshell", "swaylock"]
