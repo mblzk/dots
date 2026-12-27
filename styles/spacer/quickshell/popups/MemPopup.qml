@@ -73,14 +73,14 @@ BarPopup {
 
                 Repeater {
                     id: segments
-                    model: root.parts
+                    model: root.parts.length
 
                     delegate: Rectangle {
-                        required property var modelData
                         required property int index
-                        width: Math.max(0, (stack.width - 3) * modelData[1] / Math.max(1, Memory.total))
+                        readonly property var part: root.parts[index]
+                        width: Math.max(0, (stack.width - 3) * part[1] / Math.max(1, Memory.total))
                         height: stack.height
-                        color: modelData[2]
+                        color: part[2]
                         border.width: root.hoveredPart === index ? 1 : 0
                         border.color: Theme.g45
 
@@ -109,28 +109,30 @@ BarPopup {
             rowSpacing: 3
 
             Repeater {
-                model: root.parts
+                // The count, not the list: a new list would rebuild every row on each sample.
+                model: root.parts.length
 
                 delegate: RowLayout {
-                    required property var modelData
+                    required property int index
+                    readonly property var part: root.parts[index]
                     Layout.fillWidth: true
 
                     Rectangle {
                         implicitWidth: 7
                         implicitHeight: 7
-                        color: parent.modelData[2]
+                        color: parent.part[2]
                         border.width: 1
                         border.color: Theme.g07
                     }
                     Label {
-                        text: parent.modelData[0]
+                        text: parent.part[0]
                         color: Theme.g45
                     }
                     Item {
                         Layout.fillWidth: true
                     }
                     Label {
-                        text: root.gb(parent.modelData[1])
+                        text: root.gb(parent.part[1])
                         color: Theme.g90
                     }
                 }
