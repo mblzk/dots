@@ -25,10 +25,16 @@ instead of copying it:
 
 ### What every shell needs
 `tests/unit/test_shells.py` checks these for base and every style:
-- the commands behind Hyprland's keys: `qs ipc call bar power` (Super+M) and
-  `qs ipc call bar level NAME PERCENT` (volume and brightness)
+- the commands behind Hyprland's keys: `qs ipc call bar launcher` (Super+F), `qs ipc call bar power`
+  (Super+M) and `qs ipc call bar level NAME PERCENT` (volume and brightness)
 - notifications (`Notices.live`); a shell with a list of past ones sets `Notices.listOpen`
 - a password prompt with a `PolkitAgent`
+
+### Launching applications
+`Apps` finds and starts applications, their extra actions, shell commands and symbols. It starts them
+through Hyprland: anything the bar starts itself belongs to its service and is killed when that
+restarts. How often each application is used is kept in `~/.local/state/quickshell/apps.json`, for all
+styles together; delete it to start over. `symbols.tsv` is generated from the Unicode names.
 
 ## System changes
 - Packages: `quickshell`, `ttf-ibm-plex`, `ttf-nerd-fonts-symbols-mono` (icons) and `upower`

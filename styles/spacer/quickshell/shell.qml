@@ -32,6 +32,10 @@ ShellRoot {
 
     DeviceManager {}
 
+    Launcher {
+        id: launcher
+    }
+
     LazyLoader {
         id: power
         active: Quickshell.screens.length > 0
@@ -95,6 +99,10 @@ ShellRoot {
 
         function power(): void {
             power.item?.toggle();
+        }
+
+        function launcher(): void {
+            launcher.toggle();
         }
 
         function devices(): void {

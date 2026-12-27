@@ -23,7 +23,7 @@ class TestShells(unittest.TestCase):
     def test_commands_bound_to_keys_exist_in_every_shell(self) -> None:
         for hypr in variants("hypr"):
             called = set(re.findall(r"qs ipc call bar (\w+)", (hypr / "hyprland.lua").read_text()))
-            self.assertLessEqual({"power", "level"}, called)
+            self.assertLessEqual({"power", "level", "launcher"}, called)
             for shell in variants("quickshell"):
                 text = (shell / "shell.qml").read_text()
                 with self.subTest(shell=shell.relative_to(REPO_ROOT)):

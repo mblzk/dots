@@ -19,7 +19,7 @@ hl.monitor({
 ---------------------
 
 local terminal = "kitty"
-local menu     = "anyrun"
+local menu     = "qs ipc call bar launcher"
 
 ------------------
 ---- AUTOSTART ----
@@ -216,4 +216,11 @@ hl.window_rule({
     },
 
     no_focus = true,
+})
+
+-- The launcher fades in and out by itself, and faster
+hl.layer_rule({
+    name    = "launcher-own-fade",
+    match   = { namespace = "^quickshell-launcher$" },
+    no_anim = true,
 })

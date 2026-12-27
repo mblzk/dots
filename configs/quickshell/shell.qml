@@ -30,12 +30,20 @@ ShellRoot {
         bars: bars.instances
     }
 
-    // Called by the keys in configs/hypr/hyprland.lua, so every style's shell has these two.
+    Launcher {
+        id: launcher
+    }
+
+    // Called by the keys in configs/hypr/hyprland.lua, so every style's shell has these.
     IpcHandler {
         target: "bar"
 
         function power(): void {
             power.toggle();
+        }
+
+        function launcher(): void {
+            launcher.toggle();
         }
 
         function level(name: string, percent: int): void {

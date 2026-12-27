@@ -15,6 +15,11 @@ A night sky. Dark navy with one orange, IBM Plex Mono, thin lines and stars.
 - **Power button:** on the desktop, under any windows; Super+M opens its menu over them. Log out,
   reboot and shut down have to be held. Each opening turns the button into another of the shapes in
   `quickshell/shapes.js`; drop one from `names` to retire it.
+- **Launcher:** Super+F. You type above a planet's edge, and a flight path comes down from it with a
+  star for each match. Before typing it lists the applications you use most. Right branches the path
+  to what else an application can do, such as a private window or going to its open one; Left folds
+  that back. It also finds symbols by name (Enter copies one) and runs anything else, or whatever
+  follows `:sh`, as a shell command.
 - **Device manager:** power control for single devices, opened from the power panel.
 
 `quickshell/services` is a link to the services every style shares.
