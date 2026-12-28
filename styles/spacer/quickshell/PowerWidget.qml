@@ -202,8 +202,10 @@ PanelWindow {
                 })
 
             x: root.centreX - width / 2
+            y: root.centreY - height
             width: root.buttonSize
-            height: root.centreY
+            // Just past the last star: much taller, and Qt uploads it as a new texture every frame.
+            height: 290
             onStateChanged: requestPaint()
             onPaint: {
                 const ctx = getContext("2d");
