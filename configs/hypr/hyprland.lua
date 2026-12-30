@@ -87,6 +87,7 @@ hl.config({
 
     dwindle = {
         preserve_split = true,
+        force_split    = 2, -- new windows go right (or below), wherever the cursor is
     },
 
     master = {
@@ -202,6 +203,14 @@ hl.bind("XF86AudioMute",        hl.dsp.exec_cmd("amixer --quiet set Master toggl
 --------------------------------
 ---- WINDOWS AND WORKSPACES ----
 --------------------------------
+
+-- kitty reopens maximized if its last window was, covering the other tiles
+hl.window_rule({
+    name  = "suppress-maximize-events",
+    match = { class = ".*" },
+
+    suppress_event = "maximize",
+})
 
 -- Fix some dragging issues with XWayland
 hl.window_rule({
