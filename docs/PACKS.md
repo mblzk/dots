@@ -21,7 +21,7 @@ Do not edit by hand; `./dots docs --check` fails when this file is stale.
 | Style | Replaces | Description |
 |---|---|---|
 | base | - | `configs/`, used wherever a style has nothing of its own |
-| spacer | greeter, quickshell, swaylock, wallpapers | Night sky: star maps, horizon bar, drifting constellations |
+| spacer | greeter, kitty, quickshell, swaylock, wallpapers | Night sky: star maps, horizon bar, drifting constellations |
 
 ## Global probes
 

@@ -31,5 +31,9 @@ dim behind it. Its theme, shapes and wallpaper are links to the ones in this sty
 ## Lock screen (`swaylock`)
 Shows `wallpapers/before-sunrise.jxl`.
 
+## Terminal (`kitty`)
+The active tab is a solid orange block, the others navy. Only `colors.conf` is this style's own; the
+config and the tab bar are links to the base.
+
 ## Wallpapers
 Six original renders at 3840x2160.
